@@ -16,12 +16,12 @@ Statt JWT einen persistenten **API‑Key** im selben Feld eintragen — OWUI akz
 
 **Aktuell vorhandener Admin‑API‑Key (admin@bhk-x.de):**
 ```
-sk-37d89e33c44f4b34b8bb490a33e2bc85
+<entfernt-2026-09-30>
 ```
 
 **Settings im Word‑Plugin:**
 - Base URL: `https://wordai.hekanet.de/bhk-api`
-- JWT Token (Feld‑Label irreführend — nimmt auch API‑Keys): `sk-37d89e33c44f4b34b8bb490a33e2bc85`
+- JWT Token (Feld‑Label irreführend — nimmt auch API‑Keys): `<entfernt-2026-09-30>`
 
 API‑Keys laufen nicht ab → Problem kommt nicht wieder.
 
