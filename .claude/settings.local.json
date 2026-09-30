@@ -21,7 +21,6 @@
       "Bash(tree:*)",
       "Bash(openssl s_client -connect wordai.hekanet.de:443 -servername wordai.hekanet.de)",
       "Bash(openssl x509 *)",
-      "Bash(sudo certbot *jk1406ka)",
       "Bash(sudo -S certbot certificates)",
       "Bash(sudo -S systemctl status certbot.timer)",
       "Bash(sudo -S systemctl list-timers certbot*)",
