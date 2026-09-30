@@ -4,6 +4,7 @@ services:
       context: .
       dockerfile: Dockerfile
       no_cache: true
+    image: word-gpt-plus-for-mistral-and-openwebui-word-gpt-plus:latest
     container_name: word-plugin-v201
     ports:
       - "127.0.0.1:3100:80"
