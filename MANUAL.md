@@ -199,7 +199,7 @@ See [Section 4](#4-bhk-open-webui-integration) for detailed BHK setup.
 ```
 Microsoft Word                     Plugin Server              BHK Infrastructure
 ┌──────────┐                    ┌───────────────┐          ┌──────────────────┐
-│ Word      │                   │ word-plugin   │          │ bhk-open-webui   │
+│ Word      │                   │ word-plugin   │          │ jk-open-webui   │
 │ Taskpane  │ ──loads HTML──▶  │ (port 3100)   │          │ (port 3000/8080) │
 │           │                   │               │          │                  │
 │ Vue 3 App │ ──API calls──▶   │ /bhk-api/* ───┼────▶    │ Mistral AI       │
@@ -209,7 +209,7 @@ Microsoft Word                     Plugin Server              BHK Infrastructure
                                                            └──────────────────┘
       OR (direct mode)
 ┌──────────┐                                               ┌──────────────────┐
-│ Word      │ ─── direct API calls ───────────────────▶   │ bhk-open-webui   │
+│ Word      │ ─── direct API calls ───────────────────▶   │ jk-open-webui   │
 │ Taskpane  │      (chat.bhk-x.de)                        │ (port 3000)      │
 └──────────┘                                               └──────────────────┘
 ```
@@ -237,8 +237,8 @@ LangChain ChatOpenAI uses:
 
 | Domain | Proxy Path | Target |
 |--------|-----------|--------|
-| `chat.bhk-x.de` | `/bhk-api` | bhk-open-webui |
-| `localhost:3000` | `/bhk-api` | bhk-open-webui |
+| `chat.bhk-x.de` | `/bhk-api` | jk-open-webui |
+| `localhost:3000` | `/bhk-api` | jk-open-webui |
 | `jachat.hekanet.de` | `/jachat-api` | jachat-open-webui |
 | `localhost:3010` | `/jachat-api` | jachat-open-webui |
 | `wordai.hekanet.de` | (none - direct) | wordai external |
@@ -257,7 +257,7 @@ Use when the browser running Word has direct access to `chat.bhk-x.de`:
 | Plugin URL | `http://localhost:3100` |
 | Base URL | (auto: `https://chat.bhk-x.de`) |
 
-This bypasses the container proxy and calls bhk-openwebui directly. CORS is configured to allow `http://localhost:3100`.
+This bypasses the container proxy and calls jk-openwebui directly. CORS is configured to allow `http://localhost:3100`.
 
 **Option B: Via Container Proxy**
 
@@ -283,7 +283,7 @@ For access outside the local network:
 
 ### 4.4 Available BHK Models
 
-When connected to bhk-openwebui, these models are available:
+When connected to jk-openwebui, these models are available:
 
 | Model ID | Description |
 |----------|-------------|
@@ -853,7 +853,7 @@ curl -s http://localhost:3100/bhk-api/health
 docker inspect word-plugin-v201 --format '{{json .NetworkSettings.Networks}}' | python3 -m json.tool
 
 # Test from inside container
-docker exec word-plugin-v201 wget -q -O- http://bhk-open-webui:8080/health
+docker exec word-plugin-v201 wget -q -O- http://jk-open-webui:8080/health
 ```
 
 ---
@@ -871,7 +871,7 @@ docker exec word-plugin-v201 wget -q -O- http://bhk-open-webui:8080/health
 | Package JSON | `package.json` |
 | External Nginx Config | `/home/developer/projects/production/nginx-docker/conf.d/wordai.hekanet.de.conf` |
 | Container Nginx Config | `word-plugin-v201:/etc/nginx/conf.d/default.conf` |
-| bhk-openwebui | `/home/developer/projects/production/bhk-openwebui/` |
+| jk-openwebui | `/home/developer/projects/production/jk-openwebui/` |
 | Open WebUI Upstream | `/home/developer/projects/production/open-webui/` |
 
 ## Appendix B: Keyboard Shortcuts

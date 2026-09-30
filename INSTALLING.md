@@ -18,22 +18,22 @@
 
 | Route | Expected Target | Status |
 |-------|----------------|--------|
-| `localhost:3100/bhk-api/` | `bhk-open-webui:8080` | WORKING - Fixed with DNS resolver |
+| `localhost:3100/bhk-api/` | `jk-open-webui:8080` | WORKING - Fixed with DNS resolver |
 | `localhost:3100/jachat-api/` | `jachat-open-webui:8080` | Not tested (jachat may not be running) |
-| `wordai.hekanet.de/api/` | `bhk-open-webui:8080/api/` | Returns HTML instead of JSON |
-| Direct: `localhost:3000/api/v1/...` | `bhk-open-webui:8080` | WORKING |
-| Direct: `chat.bhk-x.de/api/v1/...` | `bhk-open-webui:8080` | WORKING |
+| `wordai.hekanet.de/api/` | `jk-open-webui:8080/api/` | Returns HTML instead of JSON |
+| Direct: `localhost:3000/api/v1/...` | `jk-open-webui:8080` | WORKING |
+| Direct: `chat.bhk-x.de/api/v1/...` | `jk-open-webui:8080` | WORKING |
 
 ### CORS Configuration
 
-bhk-openwebui allows these origins (set in `docker-compose.yml`):
+jk-openwebui allows these origins (set in `docker-compose.yml`):
 
 | Origin | Matches Plugin? |
 |--------|----------------|
 | `http://localhost:3100` | YES - Plugin dev/local |
 | `https://wordai.hekanet.de` | YES - Plugin production |
 | `http://localhost:5173` | YES - Vite dev server |
-| `http://localhost:3000` | No (this is bhk-openwebui itself) |
+| `http://localhost:3000` | No (this is jk-openwebui itself) |
 | `https://chat.bhk-x.de` | No (this is the chat frontend) |
 
 ### Known Issues
@@ -51,7 +51,7 @@ bhk-openwebui allows these origins (set in `docker-compose.yml`):
 - Chat with all 7 providers (OpenAI, Azure, Gemini, Groq, Ollama, Mistral, OpenWebUI)
 - Streaming responses with real-time token display
 - Model discovery and selection for OpenWebUI (21 models including custom ones)
-- JWT authentication with bhk-openwebui
+- JWT authentication with jk-openwebui
 - Quick actions (Translate, Polish, Academic, Summary, Grammar)
 - Word document integration (read selection, insert/replace/append text)
 - Agent mode with 24 Word tools + 4 general tools (all providers except OpenWebUI)
@@ -171,7 +171,7 @@ For local development, use the Vite dev server manifest (adjust URLs to `localho
 |-------|---------------------|
 | **Open-WebUI URL** | `https://chat.bhk-x.de` |
 | **Plugin URL** | `http://localhost:3100` (local) or `https://wordai.hekanet.de` (external) |
-| **JWT Token** | Your JWT token from bhk-openwebui |
+| **JWT Token** | Your JWT token from jk-openwebui |
 | **Instance** | `bhk` (or `custom` if using direct URL) |
 
 The **Base URL** field is auto-computed:
@@ -181,7 +181,7 @@ The **Base URL** field is auto-computed:
 ### Step 4: Select a Model
 
 1. Click the **Refresh** button next to the model dropdown
-2. Available models will be fetched from bhk-openwebui
+2. Available models will be fetched from jk-openwebui
 3. Select your preferred model (e.g., `mistral-large-latest` or `aktenknecht`)
 
 ### Step 5: Test the Connection
@@ -189,7 +189,7 @@ The **Base URL** field is auto-computed:
 1. Go back to the Home page (click back arrow)
 2. Type a test message: "Hallo, was ist ein Werkvertrag?"
 3. Click **Send**
-4. You should see a streaming response from Mistral AI via bhk-openwebui
+4. You should see a streaming response from Mistral AI via jk-openwebui
 
 ### Alternative: Use Mistral Directly
 
@@ -234,7 +234,7 @@ Container: word-plugin-v201
 Image:     word-gpt-plus-for-mistral-and-openwebui-word-gpt-plus
 Ports:     0.0.0.0:3100 -> 80/tcp
 Status:    Up 6 days
-Networks:  bhk-rag-network, jachat-network
+Networks:  jk-rag-network, jachat-network
 ```
 
 ### Rebuild After Code Changes
@@ -261,7 +261,7 @@ The container's nginx serves the Vue app and proxies API requests:
 | Route | Target | Purpose |
 |-------|--------|---------|
 | `/` | Local `/usr/share/nginx/html` | Vue SPA |
-| `/bhk-api/*` | `bhk-open-webui:8080/*` | BHK OpenWebUI API |
+| `/bhk-api/*` | `jk-open-webui:8080/*` | BHK OpenWebUI API |
 | `/jachat-api/*` | `jachat-open-webui:8080/*` | Jachat OpenWebUI API |
 | `/openwebui-api/*` | `jachat-open-webui:8080/*` | Legacy path |
 
@@ -269,7 +269,7 @@ The container's nginx serves the Vue app and proxies API requests:
 
 The external nginx proxy (`nginx-proxy`) routes:
 - `https://wordai.hekanet.de/` → Word plugin (port 3100)
-- `https://wordai.hekanet.de/api/` → bhk-openwebui API (port 8080)
+- `https://wordai.hekanet.de/api/` → jk-openwebui API (port 8080)
 
 ---
 

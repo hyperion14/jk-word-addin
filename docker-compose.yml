@@ -1,0 +1,23 @@
+services:
+  word-gpt-plus:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      no_cache: true
+    container_name: word-plugin-v201
+    ports:
+      - "127.0.0.1:3100:80"
+    restart: unless-stopped
+    networks:
+      - bhk-word-gpt-network
+      - jachat-network
+
+networks:
+  bhk-word-gpt-network:
+    name: jk-rag-network
+    driver: bridge
+    external: true
+  jachat-network:
+    name: jachat-network
+    driver: bridge
+    external: true  
