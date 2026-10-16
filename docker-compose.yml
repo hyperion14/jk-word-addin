@@ -10,15 +10,13 @@ services:
       - "127.0.0.1:3100:80"
     restart: unless-stopped
     networks:
-      - bhk-word-gpt-network
+      - jk-edge
       - jachat-network
 
 networks:
-  bhk-word-gpt-network:
-    name: jk-rag-network
-    driver: bridge
+  jk-edge:
+    name: jk-edge
     external: true
   jachat-network:
     name: jachat-network
-    driver: bridge
-    external: true  
+    external: true
