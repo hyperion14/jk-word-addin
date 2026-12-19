@@ -6,7 +6,7 @@ IST-Stand nach Paket word-haertung Teil 1 (Branch `word-haertung-1`, 19.12.2026)
 ## Bedrohungsbild
 
 Das Add-in (Vue 3, Office.js, LangChain-Agent) laeuft als Taskpane im Office-iframe und wird als nginx-Container
-ausgeliefert (`Dockerfile`, `nginx.conf`, Ursprung `https://wordai.hekanet.de`). Es liest Dokumentinhalt und schickt
+ausgeliefert (`Dockerfile`, `nginx.conf.template`, Ursprung `https://wordai.hekanet.de`). Es liest Dokumentinhalt und schickt
 ihn an den gewaehlten Modellanbieter. Das ist der einzige gewollte Datenweg nach aussen.
 
 Das Hauptrisiko ist Prompt-Injection: Text im Dokument bringt den Agenten dazu, Werkzeuge aufzurufen. Deshalb darf kein
@@ -46,7 +46,7 @@ Agent-Werkzeug einen Netzwerkweg haben. Die zweite Grenze ist die CSP, die direk
   Ein fehlgeschlagenes Einfuegen in `src/api/common.ts` faengt `insertResult` seit word-teil2 ab und meldet es ueber
   `logDiagnostic`, ohne Inhalt. Die Ausgabe bleibt lokal im Browser. Konsolen-Ausgaben gehoeren deshalb nicht ungeprueft in Tickets.
 
-## HTTP-Header und CSP (`nginx.conf`, location `/`)
+## HTTP-Header und CSP (`nginx.conf.template`, location `/`)
 
 ```
 Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' https://appsforoffice.microsoft.com;
@@ -58,6 +58,16 @@ Referrer-Policy: no-referrer
 
 Alle drei Header werden mit `always` gesetzt, also auch fuer Fehlerseiten. `src/nginx.test.ts` prueft die exakte
 Zeichenkette.
+
+Seit word-login ist die Konfiguration ein Template: Das nginx-Image setzt beim Start per envsubst nur
+`CSP_CONNECT_SRC_EXTRA` ein (`NGINX_ENVSUBST_FILTER=^CSP_`). Standard leer = die CSP oben, unveraendert. Gesetzt wird
+sie nur fuer Variante 2 "Direkt" (fremde OWUI-Instanz); `docker/15-csp-connect-src.envsh` laesst nur einzelne
+`https://host[:port]` zu und bricht den Start sonst ab (kein `*`, kein `https:`, kein Pfad, kein `;`). Ablauf,
+CORS und Risiko: `docs/ARCHITECTURE_anmeldung.md`.
+Solange die CSP Report-Only ist, sperrt sie fremde Instanzen nicht (Review M3). Seit word-login-fix schreibt das
+envsh-Skript dieselben Eintraege zusaetzlich nach `/owui-direkt.json`; das Frontend ruft Direkt-Ziele nur aus dieser
+Positivliste auf (leer/fehlend = nur Proxy), unabhaengig von der CSP. Die
+Proxy-Locations (`/jachat-api/`, `/bhk-api/`, `/openwebui-api/`) reichen keine OWUI-Cookies durch (Review M2).
 
 **Die CSP laeuft vorerst nur als `Content-Security-Policy-Report-Only`** (word-haertung-1-fix, M3): Sie ist in keinem
 echten Office-Host getestet. Der Browser blockt nichts, meldet Verstoesse aber in der Konsole ("[Report Only] Refused
@@ -78,6 +88,7 @@ danach.
   Platzhalter-Domains. Eine pauschal gelockerte `connect-src` oeffnet genau den Abflussweg wieder, den die entfernten
   Web-Werkzeuge geschlossen haben. Ein weiterer OWUI-Host bekommt besser eine Proxy-Location und einen Eintrag in
   `DOMAIN_PROXY_MAP`.
+  `CSP_CONNECT_SRC_EXTRA` folgt derselben Regel: nur vertrauenswuerdige, selbst kontrollierte Hosts.
 - Wenn das Haus nur OWUI und Mistral nutzt, koennen OpenAI, Groq und Gemini aus `connect-src` gestrichen werden.
 - **Offen vor dem Prod-Deploy (SR-3):** In einem Office-Host ist die CSP noch nicht nachgewiesen. Office.js laedt
   `microsoftajax.js`, das `eval` enthaelt, und Word Web legt ein verstecktes iframe an (`frame-src` faellt auf `'self'`
@@ -96,6 +107,8 @@ API-Keys (`apiKey`, `azureAPIKey`, `geminiAPIKey`, `groqAPIKey`, `mistralAPIKey`
 `src/utils/enum.ts`) und das OWUI-JWT liegen im `localStorage` des Add-in-Ursprungs. Das ist ein Owner-Entscheid: Der
 Owner nutzt einen eigenen Key mit geringen Rechten. Deshalb haengt viel an der CSP und daran, dass auf dem Ursprung
 kein fremdes Skript laeuft: kein `v-html`, kein `insertHtml`/`insertOoxml`, Chat-Ausgabe nur als Text.
+Seit word-login kommt das OWUI-JWT normalerweise aus der Anmeldung mit E-Mail und Passwort (gleiches Feld
+`openwebuiAPIKey`); das Passwort wird nicht gespeichert (`docs/ARCHITECTURE_anmeldung.md`).
 
 ## Build und Abhaengigkeiten
 
@@ -105,7 +118,7 @@ kein fremdes Skript laeuft: kein `v-html`, kein `insertHtml`/`insertOoxml`, Chat
 - `npm audit --omit=dev` findet nichts. 13 Restfunde liegen in Dev-Werkzeugen (commitizen, cz-customizable, dpdm,
   stylus, node-bump-version). Beheben liessen sie sich nur mit `--force`.
 - `.dockerignore` schliesst `node_modules`, `dist` und `.git` aus. `.env*` und `.claude/` landen im Build-Kontext, aber
-  nicht im Endimage. Dorthin kommen nur `dist` und `nginx.conf` (SR-10).
+  nicht im Endimage. Dorthin kommen nur `dist`, `nginx.conf.template` und `docker/15-csp-connect-src.envsh` (SR-10).
 - Im Repo liegen noch Upstream-Reste, die nicht zum eigenen Betrieb gehoeren: `release/instant-use/manifest.xml` laedt
   das Add-in von `word.msq.pub` und nennt `horosama.com` als AppDomain. Nicht installieren. Die Handbuecher
   `BENUTZERHANDBUCH.md` und `MANUAL.md` beschreiben noch Websuche und Seitenabruf (SR-7).

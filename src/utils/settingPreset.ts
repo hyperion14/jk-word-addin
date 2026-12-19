@@ -1,5 +1,6 @@
 import { getPluginURL, resolveBaseURL } from '@/composables/useOpenWebUIInstance'
 import { i18n } from '@/i18n'
+import type { LocalLanguage } from '@/settings/schema'
 
 import { forceNumber, optionLists } from './common'
 import {
@@ -158,7 +159,7 @@ export const settingPreset = {
     type: 'select',
     optionObj: optionLists.localLanguageList,
     saveFunc: (value: string) => {
-      i18n.global.locale.value = value as 'en' | 'zh-cn'
+      i18n.global.locale.value = value as LocalLanguage
       localStorage.setItem(localStorageKey.localLanguage, value)
     },
   },

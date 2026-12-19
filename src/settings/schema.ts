@@ -3,7 +3,7 @@ import { z } from 'zod'
 // Define all settings in one place
 export const SettingsSchema = z.object({
   // UI Settings
-  localLanguage: z.enum(['en', 'zh-cn']).default('en'),
+  localLanguage: z.enum(['en', 'zh-cn', 'de']).default('en'),
   replyLanguage: z.enum(['en', 'zh-cn', 'auto']).default('auto'),
   trackAiChanges: z.boolean().default(true),
 
@@ -93,6 +93,7 @@ export const SettingsSchema = z.object({
 })
 
 export type Settings = z.infer<typeof SettingsSchema>
+export type LocalLanguage = Settings['localLanguage']
 
 export const defaultSettings: Settings = {
   localLanguage: 'en',

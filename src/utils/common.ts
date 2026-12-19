@@ -53,6 +53,7 @@ export function getApiOptionList() {
 
 export const optionLists = {
   localLanguageList: [
+    { label: 'Deutsch', value: 'de' },
     { label: 'English', value: 'en' },
     { label: '简体中文', value: 'zh-cn' },
   ],

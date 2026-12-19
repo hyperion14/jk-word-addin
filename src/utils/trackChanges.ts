@@ -1,6 +1,7 @@
 import { getCurrentSettings } from '@/settings/useSettings'
 
 import { logDiagnostic } from './diagnostics'
+import { spaeteMeldung } from './spaeteMeldung'
 
 const hinweiseGezeigt = new Set<string>()
 
@@ -22,14 +23,7 @@ export function wordApi14Unterstuetzt(): boolean {
 async function hinweisEinmal(schluessel: 'trackChangesUnsupported' | 'trackChangesRestoreFailed'): Promise<void> {
   if (hinweiseGezeigt.has(schluessel)) return
   hinweiseGezeigt.add(schluessel)
-  try {
-    // Erst bei Bedarf laden: '@/i18n' liest beim Import localStorage, './message' zieht eine Vue-Komponente.
-    // Statisch importiert braeuchte jede Datei, die Word-Werkzeuge laedt (auch Node-Tests), beides.
-    const [{ i18n }, { message }] = await Promise.all([import('@/i18n'), import('./message')])
-    message.warning(i18n.global.t(schluessel), 6000)
-  } catch (error) {
-    logDiagnostic('warn', '[Word] Hinweis zur Aenderungsverfolgung nicht anzeigbar', { error })
-  }
+  await spaeteMeldung('warning', schluessel, 6000)
 }
 
 /**

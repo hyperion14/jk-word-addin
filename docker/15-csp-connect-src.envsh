@@ -1,0 +1,27 @@
+#!/bin/sh
+# Wird vom nginx-Image beim Start gesourced (vor 20-envsubst-on-templates.sh).
+# CSP_CONNECT_SRC_EXTRA: zusaetzliche Ursprunge fuer connect-src (Variante 2 "Direkt", docs/ARCHITECTURE_anmeldung.md).
+# Erlaubt sind nur einzelne https-Ursprunge ohne Platzhalter und Pfad, getrennt durch Leerzeichen.
+# Leer = Variante 1 "Proxy", CSP unveraendert streng. Ungueltiger Wert = Container startet nicht.
+# Dieselben Ursprunge sind die Positivliste des Frontends: /owui-direkt.json ({"ursprunge":[...]}, leer bei
+# Variante 1). Nur bereits per Regex gepruefte Eintraege landen darin. Die CSP ist vorerst nur Report-Only,
+# die Liste sperrt Direkt-Ziele trotzdem.
+csp_extra=""
+owui_direkt=""
+set -f # kein Globbing beim Aufteilen (z. B. "*")
+for csp_ursprung in ${CSP_CONNECT_SRC_EXTRA:-}; do
+  if ! printf '%s\n' "$csp_ursprung" | grep -Eqx 'https://[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?'; then
+    echo "CSP_CONNECT_SRC_EXTRA: ungueltiger Eintrag '$csp_ursprung' (nur https://host[:port], kein *, kein Pfad)" >&2
+    exit 1
+  fi
+  csp_extra="$csp_extra $csp_ursprung"
+  owui_direkt="${owui_direkt:+$owui_direkt,}\"$csp_ursprung\""
+done
+set +f
+owui_direkt_datei="${OWUI_DIREKT_DATEI:-/usr/share/nginx/html/owui-direkt.json}"
+if ! printf '{"ursprunge":[%s]}\n' "$owui_direkt" > "$owui_direkt_datei"; then
+  echo "CSP_CONNECT_SRC_EXTRA: Positivliste $owui_direkt_datei (owui-direkt.json) nicht schreibbar" >&2
+  exit 1
+fi
+export CSP_CONNECT_SRC_EXTRA="$csp_extra"
+unset csp_extra csp_ursprung owui_direkt owui_direkt_datei

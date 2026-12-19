@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { resolveBaseURL } from './useOpenWebUIInstance'
 
-// Die CSP (nginx.conf) erlaubt fuer OWUI nur same-origin: bekannte OWUI-Domains muessen ueber den Proxy laufen.
+// Die CSP (nginx.conf.template) erlaubt fuer OWUI nur same-origin: bekannte OWUI-Domains muessen ueber den Proxy laufen.
 describe('resolveBaseURL', () => {
   it('leitet chat.hekanet.de ueber den Proxy /bhk-api (same-origin, kein cross-origin-Aufruf)', () => {
     expect(resolveBaseURL('https://chat.hekanet.de', 'https://wordai.hekanet.de')).toBe(

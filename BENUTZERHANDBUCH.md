@@ -263,8 +263,19 @@ Prompts sind Vorlagen, die der KI Anweisungen geben, wie sie antworten soll. Zum
 | **API Provider** | KI-Anbieter auswaehlen | `openwebui` |
 | **Open-WebUI URL** | Adresse der Open WebUI Instanz | `https://chat.hekanet.de` |
 | **Plugin URL** | Adresse des Plugin-Servers | `https://wordai.hekanet.de` |
-| **Instance** | Verbindungsmodus | `custom` |
-| **JWT Token** | Authentifizierungstoken | Dein persoenlicher Token/API-Key |
+| **E-Mail / Passwort** | Anmeldung an Open WebUI, Knopf **Anmelden** | deine Open-WebUI-Zugangsdaten |
+| **Erweitert > JWT Token** | Ausweg: API-Key (`sk-...`) oder Token von Hand | nur wenn die Anmeldung nicht geht |
+
+#### Anmelden und Abmelden
+
+1. Open-WebUI URL eintragen (nur `https://`), darunter E-Mail und Passwort, dann **Anmelden**
+2. Danach steht dort **Angemeldet als <Name> (<E-Mail>)**. Das Passwort wird nicht gespeichert.
+3. **Abmelden** loescht das Anmelde-Token im Plugin.
+4. Laeuft die Anmeldung ab, meldet das Plugin **"Sitzung abgelaufen, bitte neu anmelden"**. Einfach erneut anmelden.
+
+Trage nur Open-WebUI-Instanzen ein, die der Administrator freigegeben hat (neben `chat.hekanet.de`). Das Plugin
+schickt E-Mail, Passwort und Dokumenttext an die eingetragene Adresse; eine technische Sperre fuer fremde Adressen
+gibt es noch nicht (INSTALLATIONSANLEITUNG.md, Abschnitt "Variante 2: eigene Instanz (Direkt)").
 
 ### Modell-Einstellungen
 
@@ -278,7 +289,7 @@ Prompts sind Vorlagen, die der KI Anweisungen geben, wie sie antworten soll. Zum
 
 | Einstellung | Beschreibung | Standard |
 |-------------|-------------|----------|
-| **Oberflaechensprache** | Sprache der Plugin-Oberflaeche | Englisch |
+| **Oberflaechensprache** | Sprache der Plugin-Oberflaeche (Deutsch, Englisch, Chinesisch) | Englisch |
 | **Antwortsprache** | In welcher Sprache die KI antwortet | Automatisch |
 
 ### Wo werden die Einstellungen gespeichert?
@@ -360,14 +371,14 @@ Das Plugin unterstuetzt den dunklen Modus automatisch. Es folgt der Systemeinste
 
 - Gehe in die **Einstellungen** > **Provider**
 - Stelle sicher, dass **openwebui** ausgewaehlt ist
-- Pruefe, ob das **JWT Token** Feld ausgefuellt ist
-- JWT-Tokens koennen ablaufen - erstelle ggf. einen neuen API-Key
+- Pruefe, ob dort **Angemeldet als ...** steht; sonst neu anmelden
+- Mit API-Key: pruefe das Feld unter **Erweitert**
 
 ### Modelle werden nicht angezeigt
 
 1. Klicke auf **Aktualisieren** neben dem Modell-Dropdown
-2. Stelle Instance auf `custom` und Open-WebUI URL auf `https://chat.hekanet.de`
-3. Pruefe, ob dein Token gueltig ist (teste den Login unter https://chat.hekanet.de)
+2. Pruefe die Open-WebUI URL (`https://chat.hekanet.de`)
+3. Meldet das Plugin "Sitzung abgelaufen", melde dich neu an
 
 ### Antwort bricht mittendrin ab
 

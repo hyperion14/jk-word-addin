@@ -57,7 +57,7 @@ export function resolveBaseURL(openwebuiURL: string, pluginURL: string): string 
 /**
  * Extract domain and port from URL
  */
-function extractDomain(url: string): string {
+export function extractDomain(url: string): string {
   try {
     const urlObj = new URL(url)
     if (urlObj.port && urlObj.port !== '80' && urlObj.port !== '443') {

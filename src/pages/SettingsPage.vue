@@ -137,6 +137,8 @@
                       class="text-input"
                       type="text"
                       :placeholder="$t('openwebuiPluginURLPlaceholder')"
+                      disabled
+                      style="background-color: #f6f8fa; cursor: not-allowed"
                     />
                   </div>
                 </div>
@@ -162,6 +164,26 @@
                   </div>
                 </div>
                 <div class="setting-divider" />
+
+                <!-- Anmeldung mit E-Mail und Passwort; das Token-Feld liegt unter "Erweitert" -->
+                <OpenWebUILogin :openwebui-url="settingForm.openwebuiURL">
+                  <template #advanced="{ verwerfen }">
+                    <div class="setting-item">
+                      <div class="setting-info">
+                        <label class="setting-label">{{ $t(getLabel('openwebuiAPIKey')) }}</label>
+                      </div>
+                      <div class="setting-control full-width">
+                        <input
+                          v-model="settingForm.openwebuiAPIKey"
+                          class="text-input"
+                          type="password"
+                          :placeholder="$t(getPlaceholder('openwebuiAPIKey'))"
+                          @input="verwerfen"
+                        />
+                      </div>
+                    </div>
+                  </template>
+                </OpenWebUILogin>
               </div>
 
               <!-- Input Settings -->
@@ -506,6 +528,7 @@ import { onBeforeMount, ref, toRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { fetchOpenWebUIModels, loadOpenWebUIModels, saveOpenWebUIModels } from '@/api/openwebui'
+import OpenWebUILogin from '@/components/OpenWebUILogin.vue'
 import { useOpenWebUIURLResolver } from '@/composables/useOpenWebUIInstance'
 import { useSettings } from '@/settings/useSettings'
 import { getLabel, getPlaceholder } from '@/utils/common'
@@ -697,7 +720,9 @@ const getApiInputSettings = (platform: string) => {
       // Exclude OpenWebUI URL fields (shown in separate section above)
       key !== 'openwebuiURL' &&
       key !== 'openwebuiPluginURL' &&
-      key !== 'openwebuiBaseURL',
+      key !== 'openwebuiBaseURL' &&
+      // Token-Feld liegt fuer OpenWebUI unter "Erweitert" in OpenWebUILogin
+      key !== 'openwebuiAPIKey',
   )
 }
 

@@ -1,7 +1,7 @@
 import { getPluginURL, resolveBaseURL } from '@/composables/useOpenWebUIInstance'
 import { filterGeneralToolNames } from '@/utils/generalTools'
 
-import { defaultSettings, Settings, SettingsSchema } from './schema'
+import { defaultSettings, LocalLanguage, Settings, SettingsSchema } from './schema'
 
 const STORAGE_KEY = 'oi-mistral-settings-v2'
 const LEGACY_STORAGE_KEY = 'word-gpt-plus-settings-v2'
@@ -159,7 +159,7 @@ export class SettingsStorage {
       const parsed = JSON.parse(stored)
       const recovered: Partial<Settings> = {}
 
-      if (parsed.localLanguage && ['en', 'zh-cn'].includes(parsed.localLanguage)) {
+      if (parsed.localLanguage && ['en', 'zh-cn', 'de'].includes(parsed.localLanguage)) {
         recovered.localLanguage = parsed.localLanguage
       }
       if (parsed.replyLanguage && ['en', 'zh-cn', 'auto'].includes(parsed.replyLanguage)) {
@@ -194,7 +194,7 @@ export class SettingsStorage {
 
       const newSettings: Settings = {
         ...defaultSettings,
-        localLanguage: localLang as 'en' | 'zh-cn',
+        localLanguage: localLang as LocalLanguage,
         replyLanguage: replyLang as 'en' | 'zh-cn' | 'auto',
         provider: (localStorage.getItem('api') ||
           localStorage.getItem('provider') ||

@@ -54,6 +54,8 @@ export const localStorageKey = {
   openwebuiPluginURL: 'openwebuiPluginURL',
   openwebuiBaseURL: 'openwebuiBaseURL',
   openwebuiAPIKey: 'openwebuiAPIKey',
+  openwebuiLoginUser: 'openwebuiLoginUser',
+  openwebuiLoginBase: 'openwebuiLoginBase',
   openwebuiModel: 'openwebuiModel',
   openwebuiTemperature: 'openwebuiTemperature',
   openwebuiMaxTokens: 'openwebuiMaxTokens',

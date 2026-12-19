@@ -2,7 +2,9 @@
  * Settings Form - Provides a reactive settings object initialized from localStorage
  */
 
-import { Ref, ref } from 'vue'
+import { Ref, ref, watch } from 'vue'
+
+import { leseOwuiToken, owuiSitzungZaehler } from '@/api/openwebuiAuth'
 
 import { Setting_Names, SettingNames, settingPreset } from './settingPreset'
 
@@ -34,7 +36,13 @@ function initializeSettings(): Record<string, SettingValue> {
  * Returns a reactive ref containing all settings, initialized from localStorage
  */
 function useSettingForm() {
-  return ref(initializeSettings()) as Ref<SettingForm>
+  const form = ref(initializeSettings()) as Ref<SettingForm>
+  // Anmelden, Abmelden und abgelaufene Sitzung aendern das Token in localStorage; jede Seite haelt eine eigene Kopie
+  // (HomePage liegt unter keep-alive) und zieht es hier nach.
+  watch(owuiSitzungZaehler, () => {
+    form.value.openwebuiAPIKey = leseOwuiToken()
+  })
+  return form
 }
 
 export default useSettingForm

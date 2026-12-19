@@ -6,7 +6,7 @@
 |-------------------|---------|
 | **Microsoft Word** | Word 2016 oder neuer, Microsoft 365 oder Word Online |
 | **Internetzugang** | Zugriff auf `https://wordai.hekanet.de` |
-| **JWT-Token oder API-Key** | Aus Open WebUI (https://chat.hekanet.de) |
+| **Zugang zu Open WebUI** | E-Mail und Passwort fuer https://chat.hekanet.de (alternativ ein API-Key) |
 
 ---
 
@@ -87,16 +87,25 @@ Ein Administrator kann das Plugin fuer alle Benutzer zentral bereitstellen:
 |------|------|
 | **Open-WebUI URL** | `https://chat.hekanet.de` |
 | **Plugin URL** | `https://wordai.hekanet.de` |
-| **Instance** | `custom` |
-| **JWT Token** | Dein persoenlicher Token (siehe naechster Abschnitt) |
 
 4. Die **Base URL** wird automatisch berechnet
 
-### Schritt 3: JWT-Token oder API-Key beschaffen
+### Schritt 3: Anmelden
 
-Du brauchst einen Token, damit das Plugin sich bei Open WebUI authentifizieren kann. Es gibt zwei Wege:
+1. Trage unter der Base URL deine **E-Mail** und dein **Passwort** fuer Open WebUI ein
+2. Klicke auf **Anmelden**
+3. Bei Erfolg steht dort **Angemeldet als <Name> (<E-Mail>)**, das Passwort-Feld ist wieder leer
 
-#### Variante A: API-Key erstellen (empfohlen - laeuft nicht ab)
+Das Passwort wird nicht gespeichert. Das Plugin merkt sich nur das Anmelde-Token, das Open WebUI ausgibt. Laeuft es
+ab, meldet das Plugin **"Sitzung abgelaufen, bitte neu anmelden"**; dann einfach erneut anmelden. **Abmelden** loescht
+das Token im Plugin.
+
+Erlaubt sind nur Adressen mit `https://` (fuer Entwickler zusaetzlich `http://localhost` und `http://127.0.0.1`).
+
+#### Ausweg: API-Key unter "Erweitert"
+
+Wenn die Anmeldung nicht geht (z. B. Zwei-Faktor-Anmeldung, nur SSO, Meldung "Die Instanz hat kein Token
+ausgegeben"), klappe **Erweitert** auf und trage dort einen API-Key ein:
 
 1. Oeffne https://chat.hekanet.de im Browser und melde dich an
 2. Klicke unten links auf deinen **Avatar** > **Einstellungen**
@@ -104,15 +113,32 @@ Du brauchst einen Token, damit das Plugin sich bei Open WebUI authentifizieren k
 4. Scrolle zu **API-Schluessel** (API Keys)
 5. Klicke auf **Neuen geheimen Schluessel erstellen**
 6. Kopiere den Schluessel (beginnt mit `sk-...`)
-7. Fuege ihn im Plugin unter **JWT Token** ein
+7. Fuege ihn im Plugin unter **Erweitert** > **JWT Token** ein
 
-#### Variante B: JWT-Token aus dem Browser (laeuft nach einiger Zeit ab)
+### Variante 2: eigene Instanz (Direkt)
 
-1. Oeffne https://chat.hekanet.de und melde dich an
-2. Druecke **F12** um die Entwicklertools zu oeffnen
-3. Gehe zu **Application** (Anwendung) > **Local Storage** > `https://chat.hekanet.de`
-4. Suche den Eintrag `token` und kopiere dessen Wert
-5. Fuege ihn im Plugin unter **JWT Token** ein
+Das Plugin spricht bekannte Instanzen (z. B. `chat.hekanet.de`) ueber den eigenen Server an (Variante 1 "Proxy").
+Eine andere Open-WebUI-Adresse ruft es direkt aus Word heraus auf, aber **nur, wenn der Betreiber des
+Plugin-Servers sie in `CSP_CONNECT_SRC_EXTRA` eingetragen hat** (Schritt 1). Diese Variable ist zugleich die
+Positivliste des Plugins: Ist eine Adresse dort nicht eingetragen, schickt das Plugin nichts dorthin (weder E-Mail und
+Passwort noch Token oder Dokumenttext) und meldet **"Diese Open-WebUI-Instanz ist für die Direktverbindung nicht
+freigegeben"**. Das gilt schon jetzt, obwohl die CSP noch Report-Only laeuft. Adressen mit Zugangsdaten
+(`https://name@host`) lehnt das Plugin ab. Blockt die Open-WebUI-Seite per CORS, meldet das Plugin **"Instanz nicht
+erreichbar oder nicht freigegeben (CSP/CORS)"**.
+
+1. **Betreiber des Plugin-Servers:** Den Container mit der Umgebungsvariable `CSP_CONNECT_SRC_EXTRA` starten, z. B.
+   `CSP_CONNECT_SRC_EXTRA="https://owui.example.org"` (mehrere Adressen mit Leerzeichen getrennt). Erlaubt sind nur
+   einzelne `https://`-Adressen ohne `*` und ohne Pfad; bei einem ungueltigen Wert startet der Container nicht.
+   Beim Start schreibt der Container daraus die Positivliste `/owui-direkt.json`, die das Plugin liest. Ohne die
+   Variable (Standard) ist die Liste leer: nur die bekannten Instanzen ueber den eigenen Server (Variante 1).
+2. **Betreiber der Open-WebUI-Instanz:** `CORS_ALLOW_ORIGIN` auf die Adresse des Plugins setzen, z. B.
+   `CORS_ALLOW_ORIGIN=https://wordai.hekanet.de` (mehrere mit `;` getrennt, kein `*`), und die Anmeldung mit Passwort erlaubt
+   lassen (`ENABLE_PASSWORD_AUTH`, Standard an).
+
+Nur Instanzen freigeben, denen du vertraust: Alles, was an die Instanz geht, sieht deren Betreiber, und jede
+freigegebene Adresse ist ein moeglicher Weg, auf dem Dokumenttext das Haus verlassen kann. Hinweis: Ab Open WebUI
+0.14.2 gibt die Instanz bei der Anmeldung aus dem Browser kein Token mehr aus; dort bleibt nur der API-Key unter
+**Erweitert**. Details: `docs/ARCHITECTURE_anmeldung.md`.
 
 ### Schritt 4: Modell auswaehlen
 
@@ -154,15 +180,15 @@ Du brauchst einen Token, damit das Plugin sich bei Open WebUI authentifizieren k
 
 - Gehe in die Einstellungen > Provider
 - Stelle sicher, dass **openwebui** als Provider ausgewaehlt ist
-- Pruefe, ob das **JWT Token** Feld ausgefuellt ist
-- Falls der Token abgelaufen ist: erstelle einen neuen API-Key (Variante A oben)
+- Pruefe, ob dort **Angemeldet als ...** steht; sonst neu anmelden (Schritt 3)
+- Mit API-Key: pruefe das Feld unter **Erweitert**
 
 ### Modelle werden nicht geladen
 
 1. Klicke auf den **Aktualisieren**-Button neben dem Modell-Dropdown
 2. Pruefe, ob die Base URL korrekt gesetzt ist
-3. Stelle Instance auf `custom` und Open-WebUI URL auf `https://chat.hekanet.de`
-4. Pruefe, ob dein JWT-Token noch gueltig ist
+3. Pruefe die Open-WebUI URL (`https://chat.hekanet.de`)
+4. Meldet das Plugin "Sitzung abgelaufen", melde dich neu an
 
 ### Plugin-Fenster bleibt weiss/leer
 

@@ -1,11 +1,57 @@
-import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-// Prueft die Sicherheits-Header im ausgelieferten nginx.conf (Container-Konfiguration aus dem Dockerfile).
-const conf = readFileSync('nginx.conf', 'utf8')
+// Prueft die Sicherheits-Header der ausgelieferten nginx-Konfiguration. Sie liegt als Template im Image
+// (/etc/nginx/templates), das nginx-Image setzt beim Start per envsubst nur CSP_CONNECT_SRC_EXTRA ein.
+// docker/15-csp-connect-src.envsh prueft und normalisiert den Wert vorher (Variante 2 "Direkt", docs/ARCHITECTURE_anmeldung.md).
+const template = readFileSync('nginx.conf.template', 'utf8')
+const dockerfile = readFileSync('Dockerfile', 'utf8')
+const ENVSH = 'docker/15-csp-connect-src.envsh'
+const envshText = readFileSync(ENVSH, 'utf8')
+// Positivliste fuer das Frontend (Review M1, word-login-fix); im Test in ein eigenes Verzeichnis statt ins Image.
+const LISTE = join(mkdtempSync(join(tmpdir(), 'owui-direkt-')), 'owui-direkt.json')
 
-function locationBlock(path: string): string {
+const STRENGE_CSP =
+  "default-src 'self'; " +
+  "script-src 'self' https://appsforoffice.microsoft.com; " +
+  "connect-src 'self' https://api.mistral.ai; " +
+  "img-src 'self' data:; " +
+  "style-src 'self' 'unsafe-inline'; " +
+  "object-src 'none'; " +
+  "base-uri 'self'"
+
+// Laesst das envsh-Skript wie im Container-Start laufen (sourced) und liefert den normalisierten Wert.
+function envsh(wert: string | undefined): string {
+  const env: Record<string, string> = { PATH: process.env.PATH ?? '/usr/bin:/bin', OWUI_DIREKT_DATEI: LISTE }
+  if (wert !== undefined) env.CSP_CONNECT_SRC_EXTRA = wert
+  return execFileSync('sh', ['-c', `. ./${ENVSH} && printf '%s' "$CSP_CONNECT_SRC_EXTRA"`], {
+    env,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+}
+
+function envshFehler(wert: string): string {
+  try {
+    envsh(wert)
+  } catch (e) {
+    const err = e as { status: number; stderr: string }
+    expect(err.status).not.toBe(0)
+    return err.stderr
+  }
+  throw new Error(`CSP_CONNECT_SRC_EXTRA=${wert} wurde nicht abgelehnt`)
+}
+
+// Wie envsubst im Container: nur ${CSP_CONNECT_SRC_EXTRA} ersetzen (NGINX_ENVSUBST_FILTER).
+function rendern(wert?: string): string {
+  return template.split('${CSP_CONNECT_SRC_EXTRA}').join(envsh(wert))
+}
+
+function locationBlock(conf: string, path: string): string {
   const start = conf.indexOf(`location ${path} {`)
   expect(start, `location ${path} fehlt`).toBeGreaterThanOrEqual(0)
   let tiefe = 0
@@ -21,31 +67,147 @@ function header(block: string, name: string): string | undefined {
   return m?.[1]
 }
 
-describe('nginx.conf location /', () => {
-  const block = locationBlock('/')
+function csp(wert?: string): string | undefined {
+  return header(locationBlock(rendern(wert), '/'), 'Content-Security-Policy-Report-Only')
+}
+
+describe('nginx.conf.template location /', () => {
+  const block = locationBlock(rendern(), '/')
 
   // Bis zum Rauchtest in Word Desktop und Word im Web nur melden, nicht erzwingen (docs/ARCHITECTURE_sicherheit.md).
   it('liefert die CSP vorerst als Report-Only aus (gleicher Inhalt, nicht erzwingend)', () => {
     expect(header(block, 'Content-Security-Policy'), 'erzwingende CSP erst nach dem Rauchtest').toBeUndefined()
-    const csp = header(block, 'Content-Security-Policy-Report-Only')
-    expect(csp).toBe(
-      "default-src 'self'; " +
-        "script-src 'self' https://appsforoffice.microsoft.com; " +
-        "connect-src 'self' https://api.mistral.ai; " +
-        "img-src 'self' data:; " +
-        "style-src 'self' 'unsafe-inline'; " +
-        "object-src 'none'; " +
-        "base-uri 'self'",
-    )
+    expect(header(block, 'Content-Security-Policy-Report-Only')).toBe(STRENGE_CSP)
   })
 
   it('erlaubt die Einbettung im Office-iframe (kein frame-ancestors, kein X-Frame-Options)', () => {
-    expect(conf).not.toMatch(/frame-ancestors/)
-    expect(conf).not.toMatch(/X-Frame-Options/i)
+    expect(template).not.toMatch(/frame-ancestors/)
+    expect(template).not.toMatch(/X-Frame-Options/i)
   })
 
   it('setzt nosniff und no-referrer', () => {
     expect(header(block, 'X-Content-Type-Options')).toBe('nosniff')
     expect(header(block, 'Referrer-Policy')).toBe('no-referrer')
+  })
+})
+
+describe('CSP_CONNECT_SRC_EXTRA (Variante 2 "Direkt")', () => {
+  it('Standard: ohne oder mit leerer Variable bleibt die CSP unveraendert streng', () => {
+    expect(csp(undefined)).toBe(STRENGE_CSP)
+    expect(csp('')).toBe(STRENGE_CSP)
+    expect(csp('   ')).toBe(STRENGE_CSP)
+  })
+
+  it('haengt freigegebene https-Ursprunge nur an connect-src an', () => {
+    expect(csp('https://owui.example.org')).toBe(
+      STRENGE_CSP.replace(
+        "connect-src 'self' https://api.mistral.ai;",
+        "connect-src 'self' https://api.mistral.ai https://owui.example.org;",
+      ),
+    )
+    expect(csp('  https://a.example.org   https://b.example.org:8443 ')).toContain(
+      "connect-src 'self' https://api.mistral.ai https://a.example.org https://b.example.org:8443;",
+    )
+  })
+
+  it.each([
+    '*',
+    'https:',
+    'https://*',
+    'https://*.example.org',
+    'http://owui.example.org',
+    'owui.example.org',
+    'https://owui.example.org/pfad',
+    "https://owui.example.org; script-src 'unsafe-inline'",
+    'https://owui.example.org;',
+    "'unsafe-inline'",
+    'data:',
+    'https://owui.example.org"',
+  ])('lehnt %s ab: Container startet nicht', wert => {
+    expect(envshFehler(wert)).toContain('CSP_CONNECT_SRC_EXTRA')
+  })
+
+  it('Template enthaelt keine weitere envsubst-Variable (nginx-Variablen wie $host bleiben unberuehrt)', () => {
+    expect(template.match(/\$\{[^}]*\}/g)).toEqual(['${CSP_CONNECT_SRC_EXTRA}'])
+  })
+})
+
+describe('Positivliste /owui-direkt.json (Variante 2 "Direkt", Review M1)', () => {
+  const liste = () => JSON.parse(readFileSync(LISTE, 'utf8'))
+
+  it('schreibt im Image nach /usr/share/nginx/html (same-origin vom Frontend geladen)', () => {
+    expect(envshText).toContain('${OWUI_DIREKT_DATEI:-/usr/share/nginx/html/owui-direkt.json}')
+  })
+
+  it('leer (Variante 1): leere Liste, auch ueber eine alte Datei hinweg', () => {
+    writeFileSync(LISTE, '{"ursprunge":["https://alt.example.org"]}')
+    envsh(undefined)
+    expect(liste()).toEqual({ ursprunge: [] })
+    writeFileSync(LISTE, 'alt')
+    envsh('  ')
+    expect(liste()).toEqual({ ursprunge: [] })
+  })
+
+  it('zwei Eintraege: genau diese Ursprunge in Reihenfolge', () => {
+    envsh('  https://a.example.org   https://b.example.org:8443 ')
+    expect(liste()).toEqual({ ursprunge: ['https://a.example.org', 'https://b.example.org:8443'] })
+  })
+
+  it.each(['https://a.example.org https://x.example.org","https://evil.example', 'https://a.example.org\\'])(
+    'ungueltiger Eintrag %j: Abbruch, keine Datei',
+    wert => {
+      rmSync(LISTE, { force: true })
+      expect(envshFehler(wert)).toContain('CSP_CONNECT_SRC_EXTRA')
+      expect(existsSync(LISTE)).toBe(false)
+    },
+  )
+
+  it('nicht schreibbares Ziel: Container startet nicht', () => {
+    let fehler: { status: number; stderr: string } | undefined
+    try {
+      execFileSync('sh', ['-c', `. ./${ENVSH}`], {
+        env: {
+          PATH: process.env.PATH ?? '/usr/bin:/bin',
+          CSP_CONNECT_SRC_EXTRA: 'https://a.example.org',
+          OWUI_DIREKT_DATEI: join(LISTE, 'gibt-es-nicht', 'x.json'),
+        },
+        stdio: ['ignore', 'pipe', 'pipe'],
+        encoding: 'utf8',
+      })
+    } catch (e) {
+      fehler = e as { status: number; stderr: string }
+    }
+    expect(fehler?.status).not.toBe(0)
+    expect(fehler?.stderr).toContain('owui-direkt')
+  })
+})
+
+describe('Dockerfile', () => {
+  it('legt die Konfiguration als Template ab und setzt nur CSP_-Variablen ein', () => {
+    expect(dockerfile).toMatch(/^COPY nginx\.conf\.template \/etc\/nginx\/templates\/default\.conf\.template$/m)
+    expect(dockerfile).toMatch(/^ENV NGINX_ENVSUBST_FILTER=\^CSP_$/m)
+    expect(dockerfile).toMatch(/^ENV CSP_CONNECT_SRC_EXTRA=""$/m)
+    expect(dockerfile).not.toMatch(/conf\.d\/default\.conf/)
+  })
+
+  it('fuehrt die Pruefung vor envsubst aus (15 < 20-envsubst-on-templates.sh, ausfuehrbar)', () => {
+    expect(dockerfile).toMatch(
+      /^COPY --chmod=755 docker\/15-csp-connect-src\.envsh \/docker-entrypoint\.d\/15-csp-connect-src\.envsh$/m,
+    )
+  })
+})
+
+describe('Proxy-Locations: keine OWUI-Cookies (Review M2)', () => {
+  const bloecke = template.split(/\n(?=\s*location )/).filter(b => /^\s*location \/[a-z-]+-api\/ \{/.test(b))
+
+  it('es gibt genau drei Proxy-Locations', () => {
+    expect(bloecke).toHaveLength(3)
+  })
+
+  it.each(['/jachat-api/', '/bhk-api/', '/openwebui-api/'])('%s verwirft Set-Cookie und Cookie', pfad => {
+    const block = bloecke.find(b => b.includes(`location ${pfad} {`))
+    expect(block, pfad).toBeDefined()
+    expect(block).toMatch(/^\s*proxy_hide_header Set-Cookie;$/m)
+    expect(block).toMatch(/^\s*proxy_set_header Cookie "";$/m)
   })
 })

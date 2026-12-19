@@ -9,6 +9,8 @@
  *   POST /api/v1/retrieval/query/collection - Query across knowledge base collections
  */
 
+import { pruefeOwuiAntwort, pruefeOwuiZiel } from './openwebuiAuth'
+
 export interface KnowledgeBase {
   id: string
   user_id: string
@@ -51,6 +53,7 @@ export interface RetrievalResult {
  * GET /api/v1/knowledge/?page=1
  */
 export async function fetchKnowledgeBases(baseURL: string, jwtToken: string): Promise<KnowledgeBase[]> {
+  await pruefeOwuiZiel(baseURL)
   const cleanBaseURL = baseURL.replace(/\/$/, '')
   const url = `${cleanBaseURL}/api/v1/knowledge/`
 
@@ -62,11 +65,7 @@ export async function fetchKnowledgeBases(baseURL: string, jwtToken: string): Pr
   })
 
   if (!response.ok) {
-    if (response.status === 401) {
-      throw new Error('Authentication failed: Invalid or expired JWT Token')
-    } else if (response.status === 403) {
-      throw new Error('Access denied: Check your permissions')
-    }
+    await pruefeOwuiAntwort(response)
     throw new Error(`Failed to fetch knowledge bases: ${response.status} ${response.statusText}`)
   }
 
@@ -83,6 +82,7 @@ export async function fetchKnowledgeFiles(
   jwtToken: string,
   knowledgeBaseId: string,
 ): Promise<KnowledgeFile[]> {
+  await pruefeOwuiZiel(baseURL)
   const cleanBaseURL = baseURL.replace(/\/$/, '')
   const url = `${cleanBaseURL}/api/v1/knowledge/${knowledgeBaseId}/files`
 
@@ -94,6 +94,7 @@ export async function fetchKnowledgeFiles(
   })
 
   if (!response.ok) {
+    await pruefeOwuiAntwort(response)
     if (response.status === 404) {
       throw new Error(`Knowledge base not found: ${knowledgeBaseId}`)
     }
@@ -118,6 +119,7 @@ export async function queryKnowledge(
     hybrid?: boolean
   },
 ): Promise<RetrievalResult> {
+  await pruefeOwuiZiel(baseURL)
   const cleanBaseURL = baseURL.replace(/\/$/, '')
   const url = `${cleanBaseURL}/api/v1/retrieval/query/collection`
 
@@ -136,9 +138,7 @@ export async function queryKnowledge(
   })
 
   if (!response.ok) {
-    if (response.status === 401) {
-      throw new Error('Authentication failed: Invalid or expired JWT Token')
-    }
+    await pruefeOwuiAntwort(response)
     throw new Error(`Failed to query knowledge: ${response.status} ${response.statusText}`)
   }
 

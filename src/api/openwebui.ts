@@ -1,5 +1,7 @@
 import { logDiagnostic } from '@/utils/diagnostics'
 
+import { pruefeOwuiAntwort, pruefeOwuiZiel } from './openwebuiAuth'
+
 /**
  * Open WebUI API utilities for fetching models dynamically
  */
@@ -26,6 +28,7 @@ export interface OpenWebUIModelsResponse {
  */
 export async function fetchOpenWebUIModels(baseURL: string, jwtToken: string): Promise<string[]> {
   try {
+    await pruefeOwuiZiel(baseURL)
     const cleanBaseURL = baseURL.replace(/\/$/, '')
 
     // /api/models returns only models the user has access to (filtered by admin permissions)
@@ -41,13 +44,10 @@ export async function fetchOpenWebUIModels(baseURL: string, jwtToken: string): P
     })
 
     if (!response.ok) {
+      await pruefeOwuiAntwort(response)
       let errorMessage = `Failed to fetch models: ${response.status} ${response.statusText}`
 
-      if (response.status === 401) {
-        errorMessage = 'Authentication failed: Invalid JWT Token'
-      } else if (response.status === 403) {
-        errorMessage = 'Access denied: Check your JWT Token permissions'
-      } else if (response.status === 404) {
+      if (response.status === 404) {
         errorMessage = 'Open WebUI API endpoint not found. Check your Base URL.'
       } else if (response.status >= 500) {
         errorMessage = 'Open WebUI server error. Please check if your instance is running.'
