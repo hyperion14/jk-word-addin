@@ -24,4 +24,9 @@ describe('Lockfile und Dockerfile', () => {
       .map(z => z.trim())
     expect(ignoriert).toEqual(expect.arrayContaining(['node_modules', 'dist', '.git']))
   })
+
+  it('verlangt Node >= 22.12 (engines)', () => {
+    const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
+    expect(pkg.engines?.node).toBe('>=22.12')
+  })
 })

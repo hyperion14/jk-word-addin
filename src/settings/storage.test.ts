@@ -48,3 +48,36 @@ describe('SettingsStorage Migration Web-Werkzeuge', () => {
     expect(loaded.tools.generalTools).toEqual(['getCurrentDate'])
   })
 })
+
+describe('SettingsStorage trackAiChanges', () => {
+  it('ist ohne gespeicherten Bestand standardmaessig an', () => {
+    expect(SettingsStorage.load().trackAiChanges).toBe(true)
+  })
+
+  it('setzt bei Altbestand ohne das Feld true', () => {
+    const altbestand: Record<string, unknown> = { ...defaultSettings }
+    delete altbestand.trackAiChanges
+    data.set(KEY, JSON.stringify(altbestand))
+    expect(SettingsStorage.load().trackAiChanges).toBe(true)
+  })
+
+  it('setzt bei Altbestand mit Nicht-Boolean true', () => {
+    data.set(KEY, JSON.stringify({ ...defaultSettings, trackAiChanges: 'nein' }))
+    expect(SettingsStorage.load().trackAiChanges).toBe(true)
+  })
+
+  it('behaelt ein gespeichertes false', () => {
+    data.set(KEY, JSON.stringify({ ...defaultSettings, trackAiChanges: false }))
+    expect(SettingsStorage.load().trackAiChanges).toBe(false)
+  })
+
+  it('behaelt false auch im Teil-Wiederherstellungspfad, fehlend ist dort true', () => {
+    const kaputt = { ...defaultSettings, openai: 'kaputt', provider: 'unbekannt' }
+    data.set(KEY, JSON.stringify({ ...kaputt, trackAiChanges: false }))
+    expect(SettingsStorage.load().trackAiChanges).toBe(false)
+    const ohneFeld: Record<string, unknown> = { ...kaputt }
+    delete ohneFeld.trackAiChanges
+    data.set(KEY, JSON.stringify(ohneFeld))
+    expect(SettingsStorage.load().trackAiChanges).toBe(true)
+  })
+})

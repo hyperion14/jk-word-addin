@@ -5,6 +5,7 @@ export const SettingsSchema = z.object({
   // UI Settings
   localLanguage: z.enum(['en', 'zh-cn']).default('en'),
   replyLanguage: z.enum(['en', 'zh-cn', 'auto']).default('auto'),
+  trackAiChanges: z.boolean().default(true),
 
   // Provider Settings
   provider: z.enum(['official', 'ollama', 'groq', 'gemini', 'azure', 'mistral', 'openwebui']),
@@ -96,6 +97,7 @@ export type Settings = z.infer<typeof SettingsSchema>
 export const defaultSettings: Settings = {
   localLanguage: 'en',
   replyLanguage: 'auto',
+  trackAiChanges: true,
   provider: 'official',
   systemPrompt: '',
   userPrompt: '',

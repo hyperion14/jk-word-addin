@@ -18,15 +18,16 @@ Agent-Werkzeug einen Netzwerkweg haben. Die zweite Grenze ist die CSP, die direk
   `ddgs.horosama.com`) sind entfernt: aus `src/utils/generalTools.ts`, `src/types/tools.ts`, der Oberflaeche, i18n und
   dem Agent-Prompt ("You have no web access."). `src/build.test.ts` baut `dist/` und prueft, dass der Suchdienst darin
   nicht vorkommt. Die Namen stehen nur zusammengesetzt in `src/test/legacy.ts`.
-- Es bleiben die allgemeinen Werkzeuge `getCurrentDate` und `calculateMath` sowie 21 Word-Werkzeuge (lesend und
-  schreibend). Keines davon spricht das Netz an.
+- Es bleiben die allgemeinen Werkzeuge `getCurrentDate` und `calculateMath` sowie 23 Word-Werkzeuge (lesend und
+  schreibend, seit word-teil2 mit `readComments` und `addComment`). Keines davon spricht das Netz an.
 - Freigaben (`src/utils/toolPermissions.ts`): `toolGate` prueft zweimal. Beim Anbieten registriert es nur freigegebene
   Werkzeuge, bei jeder Ausfuehrung liest `assertAllowed` die Freigabe neu. Fail-closed: Kaputtes JSON, Nicht-Arrays und
   Listen mit nur unbekannten Namen geben nichts frei. Nur ein fehlender Eintrag nimmt die Defaults. Gespeicherte Altnamen
   werden beim Lesen herausgefiltert (`readToolPreference`, `src/settings/storage.ts` fuer `tools.generalTools`). Im
   localStorage bleiben sie aber stehen, bis der Nutzer neu speichert (SR-9).
 - Restrisiko: Schreibende Word-Werkzeuge laufen ohne Rueckfrage. Eine Injection kann also das Dokument veraendern,
-  aber nichts nach aussen schicken. `calculateMath` (`mathjs.evaluate`) kann die Taskpane lahmlegen. Exportierte
+  aber nichts nach aussen schicken. Seit word-teil2 schreibt die KI nur als Ueberarbeitung, Kommentare tragen den
+  Praefix `[KI] ` (`docs/ARCHITECTURE_word-werkzeuge.md`). `calculateMath` (`mathjs.evaluate`) kann die Taskpane lahmlegen. Exportierte
   Werkzeugdefinitionen enthalten noch die Ausfuehrungsfunktion. Heute nutzt nur die Anzeige diese Exporte, und neue
   Aufrufer muessen ueber `getActiveTools` gehen (SR-8).
 
@@ -42,15 +43,14 @@ Agent-Werkzeug einen Netzwerkweg haben. Die zweite Grenze ist die CSP, die direk
 - `src/utils/activityLog.ts` haelt Werkzeugaufrufe nur im Speicher, ohne Konsole und ohne Persistenz.
 - Restrisiko, akzeptiert (SR-5, SR-6): Mitgelieferte Bibliotheken (OpenAI-SSE-Parser, `@langchain/openai`, langgraph,
   Google-SDK) schreiben auf seltenen Fehlerpfaden Stream-Chunks oder Werkzeugargumente mit `console.*` in die Konsole.
-  Dasselbe gilt fuer ein fehlgeschlagenes `Word.run` in `src/api/common.ts` ("Uncaught (in promise)"). Die Ausgabe bleibt
-  lokal im Browser. Konsolen-Ausgaben gehoeren deshalb nicht ungeprueft in Tickets.
+  Ein fehlgeschlagenes Einfuegen in `src/api/common.ts` faengt `insertResult` seit word-teil2 ab und meldet es ueber
+  `logDiagnostic`, ohne Inhalt. Die Ausgabe bleibt lokal im Browser. Konsolen-Ausgaben gehoeren deshalb nicht ungeprueft in Tickets.
 
 ## HTTP-Header und CSP (`nginx.conf`, location `/`)
 
 ```
 Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' https://appsforoffice.microsoft.com;
-  connect-src 'self' https://api.mistral.ai https://api.openai.com https://api.groq.com
-  https://generativelanguage.googleapis.com; img-src 'self' data:; style-src 'self' 'unsafe-inline';
+  connect-src 'self' https://api.mistral.ai; img-src 'self' data:; style-src 'self' 'unsafe-inline';
   object-src 'none'; base-uri 'self'
 X-Content-Type-Options: nosniff
 Referrer-Policy: no-referrer
@@ -69,9 +69,9 @@ danach.
 - Ein `frame-ancestors` bzw. `X-Frame-Options` fehlt bewusst, weil die Taskpane im Office-iframe laeuft.
 - `connect-src` enthaelt nur die Hosts, die der Browser-Code direkt anspricht: OWUI same-origin ueber `/bhk-api/` und
   `/jachat-api/` (`DOMAIN_PROXY_MAP` in `src/composables/useOpenWebUIInstance.ts`; `chat.hekanet.de` und das seit
-  28.09.2026 stillgelegte `chat.bhk-x.de` gehen ueber `/bhk-api/`), dazu Mistral (fest verdrahtet) und
-  die festen Standard-Endpunkte von OpenAI, Groq und Gemini.
-- **Gesperrt sind** Azure (`*.openai.azure.com`), Ollama (Standard `http://localhost:11434`), eine eigene
+  28.09.2026 stillgelegte `chat.bhk-x.de` gehen ueber `/bhk-api/`), dazu Mistral (fest verdrahtet). Seit word-teil2
+  sind die Standard-Endpunkte von OpenAI, Groq und Gemini nicht mehr freigegeben (Betrieb nur ueber OWUI und Mistral).
+- **Gesperrt sind** OpenAI, Groq, Gemini, Azure (`*.openai.azure.com`), Ollama (Standard `http://localhost:11434`), eine eigene
   OpenAI-Basis-URL und OWUI-Domains, die nicht in `DOMAIN_PROXY_MAP` stehen und deshalb direkt angesprochen wuerden.
   Die Oberflaeche bietet diese Anbieter weiter an, sie enden aber mit "Failed to fetch". Das ist Absicht (SR-1).
   **Regel:** Einen neuen Host nur einzeln und mit Review in `connect-src` aufnehmen, nie `*`, `https:` oder

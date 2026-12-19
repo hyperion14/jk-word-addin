@@ -1,3 +1,4 @@
+import { wordSchreiben } from '../trackChanges'
 import { WordToolDefinition } from './types'
 
 export const formattingTools: Record<string, WordToolDefinition> = {
@@ -39,7 +40,7 @@ export const formattingTools: Record<string, WordToolDefinition> = {
     },
     execute: async args => {
       const { bold, italic, underline, fontSize, fontColor, highlightColor } = args
-      return Word.run(async context => {
+      return wordSchreiben(async context => {
         const range = context.document.getSelection()
 
         if (bold !== undefined) range.font.bold = bold
@@ -64,7 +65,7 @@ export const formattingTools: Record<string, WordToolDefinition> = {
       required: [],
     },
     execute: async () => {
-      return Word.run(async context => {
+      return wordSchreiben(async context => {
         const range = context.document.getSelection()
         range.font.clear()
         await context.sync()
@@ -88,7 +89,7 @@ export const formattingTools: Record<string, WordToolDefinition> = {
     },
     execute: async args => {
       const { fontName } = args
-      return Word.run(async context => {
+      return wordSchreiben(async context => {
         const range = context.document.getSelection()
         range.font.name = fontName
         await context.sync()

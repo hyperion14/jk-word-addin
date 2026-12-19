@@ -1,5 +1,7 @@
 import { Ref } from 'vue'
 
+import { wordSchreiben } from '@/utils/trackChanges'
+
 interface FormatPart {
   text: string
   style?:
@@ -168,7 +170,7 @@ class WordFormatter {
 
     const formatParts = this.parseMarkdown(content)
 
-    await Word.run(async context => {
+    await wordSchreiben(async context => {
       let insertionPoint: Word.Range
 
       try {
@@ -250,44 +252,6 @@ class WordFormatter {
 
       await context.sync()
     })
-  }
-
-  static async insertPlainResult(result: string, insertType: Ref): Promise<void> {
-    const paragraph = result.replace(/\n+/g, '\n').replace(/\r+/g, '\n').split('\n')
-
-    switch (insertType.value) {
-      case 'replace':
-        await Word.run(async context => {
-          const range = context.document.getSelection()
-          range.insertText(paragraph[0], 'Replace')
-          for (let i = paragraph.length - 1; i > 0; i--) {
-            range.insertParagraph(paragraph[i], 'After')
-          }
-          await context.sync()
-        })
-        break
-      case 'append':
-        await Word.run(async context => {
-          const range = context.document.getSelection()
-          range.insertText(paragraph[0], 'End')
-          for (let i = paragraph.length - 1; i > 0; i--) {
-            range.insertParagraph(paragraph[i], 'After')
-          }
-          await context.sync()
-        })
-        break
-      case 'newLine':
-        await Word.run(async context => {
-          const range = context.document.getSelection()
-          for (let i = paragraph.length - 1; i >= 0; i--) {
-            range.insertParagraph(paragraph[i], 'After')
-          }
-          await context.sync()
-        })
-        break
-      case 'NoAction':
-        break
-    }
   }
 }
 

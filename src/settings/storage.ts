@@ -136,6 +136,7 @@ export class SettingsStorage {
     if (!corrected.replyLanguage) corrected.replyLanguage = defaultSettings.replyLanguage
     if (corrected.replyLanguage === 'zh-CN') corrected.replyLanguage = 'zh-cn'
     if (!corrected.provider) corrected.provider = defaultSettings.provider
+    if (typeof corrected.trackAiChanges !== 'boolean') corrected.trackAiChanges = defaultSettings.trackAiChanges
     if (typeof corrected.systemPrompt !== 'string') corrected.systemPrompt = defaultSettings.systemPrompt
     if (typeof corrected.userPrompt !== 'string') corrected.userPrompt = defaultSettings.userPrompt
 
@@ -164,6 +165,7 @@ export class SettingsStorage {
       if (parsed.replyLanguage && ['en', 'zh-cn', 'auto'].includes(parsed.replyLanguage)) {
         recovered.replyLanguage = parsed.replyLanguage
       }
+      if (typeof parsed.trackAiChanges === 'boolean') recovered.trackAiChanges = parsed.trackAiChanges
       if (parsed.provider) recovered.provider = parsed.provider
       if (parsed.openai && typeof parsed.openai === 'object') recovered.openai = parsed.openai
       if (parsed.openwebui && typeof parsed.openwebui === 'object') recovered.openwebui = parsed.openwebui

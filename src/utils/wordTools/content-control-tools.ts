@@ -1,3 +1,4 @@
+import { wordSchreiben } from '../trackChanges'
 import { WordToolDefinition } from './types'
 
 export const contentControlTools: Record<string, WordToolDefinition> = {
@@ -26,7 +27,7 @@ export const contentControlTools: Record<string, WordToolDefinition> = {
     },
     execute: async args => {
       const { controlType = 'text', title, placeholder } = args
-      return Word.run(async context => {
+      return wordSchreiben(async context => {
         const range = context.document.getSelection()
         const contentControl = range.insertContentControl()
         contentControl.title = title || ''

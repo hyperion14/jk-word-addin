@@ -1,3 +1,4 @@
+import { wordSchreiben } from '../trackChanges'
 import { WordToolDefinition } from './types'
 
 export const structureTools: Record<string, WordToolDefinition> = {
@@ -10,7 +11,7 @@ export const structureTools: Record<string, WordToolDefinition> = {
       required: [],
     },
     execute: async () => {
-      return Word.run(async context => {
+      return wordSchreiben(async context => {
         const range = context.document.getSelection()
         range.insertBreak('Page', 'After')
         await context.sync()
@@ -40,7 +41,7 @@ export const structureTools: Record<string, WordToolDefinition> = {
     },
     execute: async args => {
       const { rows = 3, columns = 3 } = args
-      return Word.run(async context => {
+      return wordSchreiben(async context => {
         const range = context.document.getSelection()
         range.insertTable(rows, columns, 'After')
         await context.sync()
@@ -73,7 +74,7 @@ export const structureTools: Record<string, WordToolDefinition> = {
     },
     execute: async args => {
       const { listType = 'bullet', items } = args
-      return Word.run(async context => {
+      return wordSchreiben(async context => {
         const range = context.document.getSelection()
 
         for (const item of items) {

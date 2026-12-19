@@ -57,6 +57,18 @@
                 </select>
               </div>
             </div>
+
+            <div class="setting-divider" />
+
+            <div class="setting-item">
+              <div class="setting-info">
+                <label class="setting-label" for="track-ai-changes">{{ $t('trackAiChanges') }}</label>
+                <small class="setting-hint">{{ $t('trackAiChangesHint') }}</small>
+              </div>
+              <div class="setting-control">
+                <input id="track-ai-changes" v-model="appSettings.trackAiChanges" type="checkbox" />
+              </div>
+            </div>
           </div>
         </div>
 
@@ -495,6 +507,7 @@ import { useRouter } from 'vue-router'
 
 import { fetchOpenWebUIModels, loadOpenWebUIModels, saveOpenWebUIModels } from '@/api/openwebui'
 import { useOpenWebUIURLResolver } from '@/composables/useOpenWebUIInstance'
+import { useSettings } from '@/settings/useSettings'
 import { getLabel, getPlaceholder } from '@/utils/common'
 import { apiDisplayNames, availableAPIs, buildInPrompt } from '@/utils/constant'
 import { logDiagnostic } from '@/utils/diagnostics'
@@ -505,6 +518,7 @@ import { getWordToolDefinitions, loadEnabledWordTools } from '@/utils/wordTools'
 
 const router = useRouter()
 const settingForm = useSettingForm()
+const appSettings = useSettings()
 
 const selectedProvider = ref(settingForm.value.api)
 

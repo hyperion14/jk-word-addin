@@ -31,7 +31,7 @@ describe('nginx.conf location /', () => {
     expect(csp).toBe(
       "default-src 'self'; " +
         "script-src 'self' https://appsforoffice.microsoft.com; " +
-        "connect-src 'self' https://api.mistral.ai https://api.openai.com https://api.groq.com https://generativelanguage.googleapis.com; " +
+        "connect-src 'self' https://api.mistral.ai; " +
         "img-src 'self' data:; " +
         "style-src 'self' 'unsafe-inline'; " +
         "object-src 'none'; " +

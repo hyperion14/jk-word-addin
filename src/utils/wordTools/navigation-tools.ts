@@ -1,3 +1,4 @@
+import { wordSchreiben } from '../trackChanges'
 import { WordToolDefinition } from './types'
 
 export const navigationTools: Record<string, WordToolDefinition> = {
@@ -16,7 +17,7 @@ export const navigationTools: Record<string, WordToolDefinition> = {
     },
     execute: async args => {
       const { bookmarkName } = args
-      return Word.run(async context => {
+      return wordSchreiben(async context => {
         const range = context.document.getSelection()
         range.insertBookmark(bookmarkName)
         await context.sync()

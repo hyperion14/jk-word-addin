@@ -1,3 +1,4 @@
+import { wordSchreiben } from '../trackChanges'
 import { WordToolDefinition } from './types'
 
 export const textTools: Record<string, WordToolDefinition> = {
@@ -58,7 +59,7 @@ export const textTools: Record<string, WordToolDefinition> = {
     },
     execute: async args => {
       const { text, location = 'End' } = args
-      return Word.run(async context => {
+      return wordSchreiben(async context => {
         const range = context.document.getSelection()
         range.insertText(text, location as Word.InsertLocation)
         await context.sync()
@@ -82,7 +83,7 @@ export const textTools: Record<string, WordToolDefinition> = {
     },
     execute: async args => {
       const { newText } = args
-      return Word.run(async context => {
+      return wordSchreiben(async context => {
         const range = context.document.getSelection()
         range.insertText(newText, 'Replace')
         await context.sync()
@@ -106,7 +107,7 @@ export const textTools: Record<string, WordToolDefinition> = {
     },
     execute: async args => {
       const { text } = args
-      return Word.run(async context => {
+      return wordSchreiben(async context => {
         const range = context.document.getSelection()
         range.insertText(text, 'After')
         await context.sync()
@@ -130,7 +131,7 @@ export const textTools: Record<string, WordToolDefinition> = {
     },
     execute: async args => {
       const { text = '' } = args
-      return Word.run(async context => {
+      return wordSchreiben(async context => {
         const range = context.document.getSelection()
         range.insertParagraph(text, 'After')
         await context.sync()
@@ -163,7 +164,7 @@ export const textTools: Record<string, WordToolDefinition> = {
     },
     execute: async args => {
       const { searchText, replaceText, matchCase = false } = args
-      return Word.run(async context => {
+      return wordSchreiben(async context => {
         const searchResults = context.document.body.search(searchText, { matchCase })
         searchResults.load('items')
         await context.sync()
@@ -190,7 +191,7 @@ export const textTools: Record<string, WordToolDefinition> = {
       required: [],
     },
     execute: async () => {
-      return Word.run(async context => {
+      return wordSchreiben(async context => {
         const range = context.document.getSelection()
         range.delete()
         await context.sync()

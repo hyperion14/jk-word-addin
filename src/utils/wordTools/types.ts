@@ -22,6 +22,8 @@ export type WordToolName =
   | 'goToBookmark'
   | 'insertContentControl'
   | 'findText'
+  | 'readComments'
+  | 'addComment'
 
 export interface ToolInputSchema {
   type: 'object'

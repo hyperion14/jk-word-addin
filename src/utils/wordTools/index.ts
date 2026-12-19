@@ -2,6 +2,8 @@ import { tool } from '@langchain/core/tools'
 import { z } from 'zod'
 
 import { readToolPreference, toolGate, ToolSelection } from '../toolPermissions'
+import { wordApi14Unterstuetzt } from '../trackChanges'
+import { commentTools } from './comment-tools'
 import { contentControlTools } from './content-control-tools'
 import { documentTools } from './document-tools'
 import { formattingTools } from './formatting-tools'
@@ -17,6 +19,7 @@ export const wordToolDefinitions: Record<WordToolName, WordToolDefinition> = {
   ...documentTools,
   ...navigationTools,
   ...contentControlTools,
+  ...commentTools,
 }
 
 export function getWordToolDefinitions(): Record<WordToolName, WordToolDefinition> {
@@ -39,8 +42,10 @@ export function createWordTools(enabledTools?: ToolSelection<WordToolName>) {
   // Nur das Weglassen gibt alle frei; leere, kaputte oder unbekannte Auswahl gibt nichts frei.
   const allNames = getAllWordToolNames()
   const gate = toolGate(enabledTools, allNames, allNames)
+  const kommentareMoeglich = wordApi14Unterstuetzt()
   const tools = Object.entries(wordToolDefinitions)
     .filter(([name]) => gate.offered.includes(name as WordToolName))
+    .filter(([name]) => kommentareMoeglich || !(name in commentTools))
     .map(([, def]) => {
       const schemaObj: Record<string, z.ZodTypeAny> = {}
 
