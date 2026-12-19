@@ -6,7 +6,7 @@
 |-------------------|---------|
 | **Microsoft Word** | Word 2016 oder neuer, Microsoft 365 oder Word Online |
 | **Internetzugang** | Zugriff auf `https://wordai.hekanet.de` |
-| **JWT-Token oder API-Key** | Aus Open WebUI (https://chat.bhk-x.de) |
+| **JWT-Token oder API-Key** | Aus Open WebUI (https://chat.hekanet.de) |
 
 ---
 
@@ -85,7 +85,7 @@ Ein Administrator kann das Plugin fuer alle Benutzer zentral bereitstellen:
 
 | Feld | Wert |
 |------|------|
-| **Open-WebUI URL** | `https://chat.bhk-x.de` |
+| **Open-WebUI URL** | `https://chat.hekanet.de` |
 | **Plugin URL** | `https://wordai.hekanet.de` |
 | **Instance** | `custom` |
 | **JWT Token** | Dein persoenlicher Token (siehe naechster Abschnitt) |
@@ -98,7 +98,7 @@ Du brauchst einen Token, damit das Plugin sich bei Open WebUI authentifizieren k
 
 #### Variante A: API-Key erstellen (empfohlen - laeuft nicht ab)
 
-1. Oeffne https://chat.bhk-x.de im Browser und melde dich an
+1. Oeffne https://chat.hekanet.de im Browser und melde dich an
 2. Klicke unten links auf deinen **Avatar** > **Einstellungen**
 3. Gehe zum Tab **Konto** (Account)
 4. Scrolle zu **API-Schluessel** (API Keys)
@@ -108,9 +108,9 @@ Du brauchst einen Token, damit das Plugin sich bei Open WebUI authentifizieren k
 
 #### Variante B: JWT-Token aus dem Browser (laeuft nach einiger Zeit ab)
 
-1. Oeffne https://chat.bhk-x.de und melde dich an
+1. Oeffne https://chat.hekanet.de und melde dich an
 2. Druecke **F12** um die Entwicklertools zu oeffnen
-3. Gehe zu **Application** (Anwendung) > **Local Storage** > `https://chat.bhk-x.de`
+3. Gehe zu **Application** (Anwendung) > **Local Storage** > `https://chat.hekanet.de`
 4. Suche den Eintrag `token` und kopiere dessen Wert
 5. Fuege ihn im Plugin unter **JWT Token** ein
 
@@ -161,7 +161,7 @@ Du brauchst einen Token, damit das Plugin sich bei Open WebUI authentifizieren k
 
 1. Klicke auf den **Aktualisieren**-Button neben dem Modell-Dropdown
 2. Pruefe, ob die Base URL korrekt gesetzt ist
-3. Stelle Instance auf `custom` und Open-WebUI URL auf `https://chat.bhk-x.de`
+3. Stelle Instance auf `custom` und Open-WebUI URL auf `https://chat.hekanet.de`
 4. Pruefe, ob dein JWT-Token noch gueltig ist
 
 ### Plugin-Fenster bleibt weiss/leer
@@ -182,11 +182,11 @@ Dein PC (Word)                         Server
 |  [GPT Plus] -----+---------------->|  HTML, CSS, JavaScript |
 |  Seitenbereich   |                 +------------------------+
 |                  |
-|  Plugin-Code ----+----- API ------>  chat.bhk-x.de
+|  Plugin-Code ----+----- API ------>  chat.hekanet.de
 |                  |  (Nachrichten,   (Open WebUI + Mistral AI)
 +------------------+   Modelle)
 ```
 
 - **wordai.hekanet.de** liefert die Plugin-Oberflaeche (das, was du in Word siehst)
-- **chat.bhk-x.de** ist das KI-Backend, das die Nachrichten verarbeitet (gleiche Plattform wie der Chat im Browser)
+- **chat.hekanet.de** ist das KI-Backend, das die Nachrichten verarbeitet (gleiche Plattform wie der Chat im Browser)
 - Deine Einstellungen werden lokal in Word gespeichert, nicht auf dem Server

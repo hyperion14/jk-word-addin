@@ -74,7 +74,8 @@ export default defineConfig(
       'prefer-const': 'error',
       'prefer-object-spread': 'error',
       'unicode-bom': ['error', 'never'],
-      'no-console': process.env.NODE_ENV === 'production' ? 'warn' : 'off',
+      // Konsolenausgaben nur ueber logDiagnostic (src/utils/diagnostics.ts): keine Keys, Prompts oder Texte.
+      'no-console': 'error',
       'no-debugger': process.env.NODE_ENV === 'production' ? 'error' : 'off',
       'no-unused-vars': 'off',
       'no-extra-boolean-cast': 'off',
@@ -139,6 +140,10 @@ export default defineConfig(
         },
       ],
     },
+  },
+  {
+    files: ['src/utils/diagnostics.ts'],
+    rules: { 'no-console': 'off' },
   },
   {
     files: ['*.config.js', '.stylelintrc.cjs', '.*rc.js'],

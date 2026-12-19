@@ -1,3 +1,5 @@
+import { logDiagnostic } from '@/utils/diagnostics'
+
 /**
  * Open WebUI API utilities for fetching models dynamically
  */
@@ -71,7 +73,7 @@ export async function fetchOpenWebUIModels(baseURL: string, jwtToken: string): P
     const modelIds = models.map((model: OpenWebUIModel) => model.id)
     return modelIds
   } catch (error) {
-    console.error('[OpenWebUI] Error fetching models:', error)
+    logDiagnostic('error', '[OpenWebUI] Error fetching models', { error })
 
     if (error instanceof TypeError && error.message.includes('Failed to fetch')) {
       throw new Error('Network error: Could not connect to Open WebUI server. Please check your Base URL.')

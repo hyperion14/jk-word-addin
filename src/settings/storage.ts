@@ -1,5 +1,7 @@
-import { defaultSettings, Settings, SettingsSchema } from './schema'
 import { getPluginURL, resolveBaseURL } from '@/composables/useOpenWebUIInstance'
+import { filterGeneralToolNames } from '@/utils/generalTools'
+
+import { defaultSettings, Settings, SettingsSchema } from './schema'
 
 const STORAGE_KEY = 'oi-mistral-settings-v2'
 const LEGACY_STORAGE_KEY = 'word-gpt-plus-settings-v2'
@@ -58,7 +60,7 @@ export class SettingsStorage {
       ...settings,
       openwebui: {
         ...settings.openwebui,
-        pluginURL: pluginURL,
+        pluginURL,
         baseURL: baseURL || settings.openwebui.baseURL,
       },
     }
@@ -138,14 +140,9 @@ export class SettingsStorage {
     if (typeof corrected.userPrompt !== 'string') corrected.userPrompt = defaultSettings.userPrompt
 
     // Fix tools array
-    if (!Array.isArray(corrected.tools?.wordTools)) {
-      if (!corrected.tools) corrected.tools = {}
-      corrected.tools.wordTools = []
-    }
-    if (!Array.isArray(corrected.tools?.generalTools)) {
-      if (!corrected.tools) corrected.tools = {}
-      corrected.tools.generalTools = []
-    }
+    corrected.tools ??= {}
+    if (!Array.isArray(corrected.tools.wordTools)) corrected.tools.wordTools = []
+    corrected.tools.generalTools = filterGeneralToolNames(corrected.tools.generalTools)
 
     return corrected
   }
@@ -173,7 +170,7 @@ export class SettingsStorage {
 
       if (!recovered.tools) recovered.tools = { wordTools: [], generalTools: [] }
       if (Array.isArray(parsed.tools?.wordTools)) recovered.tools.wordTools = parsed.tools.wordTools
-      if (Array.isArray(parsed.tools?.generalTools)) recovered.tools.generalTools = parsed.tools.generalTools
+      recovered.tools.generalTools = filterGeneralToolNames(parsed.tools?.generalTools)
 
       const result = { ...defaultSettings, ...recovered }
       return result
@@ -197,7 +194,9 @@ export class SettingsStorage {
         ...defaultSettings,
         localLanguage: localLang as 'en' | 'zh-cn',
         replyLanguage: replyLang as 'en' | 'zh-cn' | 'auto',
-        provider: (localStorage.getItem('api') || localStorage.getItem('provider') || 'official') as Settings['provider'],
+        provider: (localStorage.getItem('api') ||
+          localStorage.getItem('provider') ||
+          'official') as Settings['provider'],
         systemPrompt: localStorage.getItem('defaultSystemPrompt') || '',
         userPrompt: localStorage.getItem('defaultPrompt') || '',
         openai: {
@@ -241,8 +240,8 @@ export class SettingsStorage {
           maxTokens: parseInt(localStorage.getItem('ollamaMaxTokens') || '800'),
         },
         openwebui: {
-          openwebuiURL: openwebuiURL,
-          pluginURL: pluginURL,
+          openwebuiURL,
+          pluginURL,
           jwtToken: localStorage.getItem('openwebuiAPIKey') || localStorage.getItem('openwebuiJWTToken') || '',
           baseURL: resolveBaseURL(openwebuiURL, pluginURL),
           model: localStorage.getItem('openwebuiModel') || '',

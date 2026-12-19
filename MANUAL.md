@@ -618,7 +618,7 @@ docker restart word-plugin-v201
 
 # Rebuild
 cd /home/developer/projects/production/word-GPT-Plus-for-mistral-and-openwebui/
-yarn build
+npm run build
 docker build -t word-gpt-plus-for-mistral-and-openwebui-word-gpt-plus .
 docker restart word-plugin-v201
 ```
@@ -644,10 +644,10 @@ cd /home/developer/projects/production/word-GPT-Plus-for-mistral-and-openwebui/
 git pull
 
 # Install new dependencies
-yarn install
+npm ci
 
 # Build
-yarn build
+npm run build
 
 # Rebuild and restart container
 docker build -t word-gpt-plus-for-mistral-and-openwebui-word-gpt-plus .

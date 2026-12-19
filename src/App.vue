@@ -1,6 +1,12 @@
 <template>
   <div id="app">
-    <router-view />
+    <!-- Upstream #146: HomePage beim Wechsel in die Einstellungen nicht zerstoeren (Chatverlauf bleibt).
+         include muss den Komponentennamen treffen; bei <script setup> ist das der Dateiname. -->
+    <router-view v-slot="{ Component }">
+      <keep-alive include="HomePage">
+        <component :is="Component" />
+      </keep-alive>
+    </router-view>
   </div>
 </template>
 

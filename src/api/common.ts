@@ -1,5 +1,6 @@
 import { Ref } from 'vue'
 
+import { logDiagnostic } from '@/utils/diagnostics'
 import { WordFormatter } from '@/utils/wordFormatter'
 
 export function insertResult(result: string, insertType: Ref): void {
@@ -46,7 +47,7 @@ export async function insertFormattedResult(result: string, insertType: Ref): Pr
   try {
     await WordFormatter.insertFormattedResult(result, insertType)
   } catch (error) {
-    console.warn('Formatted insertion failed, falling back to plain text:', error)
+    logDiagnostic('warn', '[Word] Formatted insertion failed, falling back to plain text', { error })
     insertResult(result, insertType)
   }
 }

@@ -6,9 +6,12 @@ import { createApp } from 'vue'
 import App from './App.vue'
 import { i18n } from './i18n'
 import router from './router'
+import { logDiagnostic } from './utils/diagnostics'
 
 window.Office.onReady(() => {
   const app = createApp(App)
+  // Vues Standard-Handler gibt Komponenten-Zustand und SDK-Nutzlasten (Keys, Prompts) in die Konsole aus.
+  app.config.errorHandler = error => logDiagnostic('error', '[App] Unhandled error', { error })
   const debounce = (fn: (...args: any[]) => void, delay?: number) => {
     let timer: number | null = null
     return function (this: unknown, ...args: any[]) {

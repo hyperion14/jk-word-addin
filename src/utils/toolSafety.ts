@@ -4,6 +4,7 @@
  */
 
 import { activityLog } from './activityLog'
+import { logDiagnostic } from './diagnostics'
 
 export interface ToolExecutionStats {
   name: string
@@ -98,7 +99,7 @@ class ToolSafetyManager {
           // Retry if not last attempt and error is retryable
           if (attempt < opts.maxRetries && this.isRetryable(error)) {
             const delayMs = Math.min(1000 * Math.pow(2, attempt), 5000)
-            console.warn(`Tool "${toolName}" attempt ${attempt + 1} failed, retrying in ${delayMs}ms:`, error)
+            logDiagnostic('warn', '[Tool] Attempt failed, retrying', { error })
             await new Promise(resolve => setTimeout(resolve, delayMs))
           } else {
             break

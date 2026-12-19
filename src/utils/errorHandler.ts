@@ -1,4 +1,5 @@
 import { ErrorMessages, ErrorType, LLMError } from '../types/errors'
+import { logDiagnostic } from './diagnostics'
 import { CircuitBreaker, retryWithBackoff, withFallbacks, withTimeout } from './errorRecovery'
 
 export function handleLLMError(error: unknown): LLMError {
@@ -99,7 +100,8 @@ export function handleLLMError(error: unknown): LLMError {
 export function showUserFriendlyError(error: unknown): void {
   const llmError = handleLLMError(error)
 
-  console.error(`[${llmError.type}] ${llmError.message}`)
+  // Typ ist ein fester Enum-Wert; die Meldung kann Antworttext des Anbieters enthalten und bleibt draussen.
+  logDiagnostic('error', `[LLM] ${llmError.type}`, { error })
 }
 
 /**
@@ -108,7 +110,7 @@ export function showUserFriendlyError(error: unknown): void {
  */
 export async function executeWithRecovery<T>(
   operation: () => Promise<T>,
-  operationName: string = 'Operation',
+  _operationName: string = 'Operation',
 ): Promise<T> {
   return retryWithBackoff(operation, {
     maxRetries: 3,
@@ -119,8 +121,8 @@ export async function executeWithRecovery<T>(
       // Only retry transient errors
       return [ErrorType.NETWORK, ErrorType.RATE_LIMIT].includes(llmError.type)
     },
-    onRetry: (attempt, delay, error) => {
-      console.warn(`[${operationName}] Attempt ${attempt} failed, retrying in ${delay}ms:`, error)
+    onRetry: (_attempt, _delay, error) => {
+      logDiagnostic('warn', '[Recovery] Attempt failed, retrying', { error })
     },
   })
 }

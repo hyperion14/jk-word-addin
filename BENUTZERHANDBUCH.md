@@ -261,7 +261,7 @@ Prompts sind Vorlagen, die der KI Anweisungen geben, wie sie antworten soll. Zum
 | Einstellung | Beschreibung | Empfehlung fuer BHK |
 |-------------|-------------|---------------------|
 | **API Provider** | KI-Anbieter auswaehlen | `openwebui` |
-| **Open-WebUI URL** | Adresse der Open WebUI Instanz | `https://chat.bhk-x.de` |
+| **Open-WebUI URL** | Adresse der Open WebUI Instanz | `https://chat.hekanet.de` |
 | **Plugin URL** | Adresse des Plugin-Servers | `https://wordai.hekanet.de` |
 | **Instance** | Verbindungsmodus | `custom` |
 | **JWT Token** | Authentifizierungstoken | Dein persoenlicher Token/API-Key |
@@ -366,8 +366,8 @@ Das Plugin unterstuetzt den dunklen Modus automatisch. Es folgt der Systemeinste
 ### Modelle werden nicht angezeigt
 
 1. Klicke auf **Aktualisieren** neben dem Modell-Dropdown
-2. Stelle Instance auf `custom` und Open-WebUI URL auf `https://chat.bhk-x.de`
-3. Pruefe, ob dein Token gueltig ist (teste den Login unter https://chat.bhk-x.de)
+2. Stelle Instance auf `custom` und Open-WebUI URL auf `https://chat.hekanet.de`
+3. Pruefe, ob dein Token gueltig ist (teste den Login unter https://chat.hekanet.de)
 
 ### Antwort bricht mittendrin ab
 

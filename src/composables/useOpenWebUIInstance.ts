@@ -3,8 +3,10 @@
  * Resolves the correct proxy endpoint based on user-friendly URLs and the current plugin host
  */
 
-import { watch } from 'vue'
 import type { Ref } from 'vue'
+import { watch } from 'vue'
+
+import { logDiagnostic } from '@/utils/diagnostics'
 
 /**
  * Domain-to-proxy-path mapping
@@ -13,14 +15,15 @@ import type { Ref } from 'vue'
 export const DOMAIN_PROXY_MAP: Record<string, string> = {
   'jachat.hekanet.de': '/jachat-api',
   'localhost:3010': '/jachat-api',
-  'chat.bhk-x.de': '/bhk-api',
+  'chat.hekanet.de': '/bhk-api',
+  'chat.bhk-x.de': '/bhk-api', // seit 28.09.2026 stillgelegt, bleibt fuer gespeicherte Einstellungen
   'localhost:3000': '/bhk-api',
   'wordai.hekanet.de': '', // External instance, no proxy needed
 }
 
 /**
  * Resolve base URL from user-friendly OpenWebUI URL and plugin URL
- * @param openwebuiURL - User's OpenWebUI instance URL (e.g., https://chat.bhk-x.de)
+ * @param openwebuiURL - User's OpenWebUI instance URL (e.g., https://chat.hekanet.de)
  * @param pluginURL - Plugin URL (e.g., https://wordai.hekanet.de)
  * @returns Resolved base URL for API calls
  */
@@ -46,7 +49,7 @@ export function resolveBaseURL(openwebuiURL: string, pluginURL: string): string 
       return cleanOpenWebUI
     }
   } catch (error) {
-    console.error('[OpenWebUI] Error resolving base URL:', error)
+    logDiagnostic('error', '[OpenWebUI] Error resolving base URL', { error })
     return openwebuiURL
   }
 }
@@ -62,7 +65,7 @@ function extractDomain(url: string): string {
     }
     return urlObj.hostname
   } catch {
-    const match = url.match(/^https?:\/\/([^\/]+)/)
+    const match = url.match(/^https?:\/\/([^/]+)/)
     return match ? match[1] : url
   }
 }

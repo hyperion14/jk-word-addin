@@ -1,4 +1,4 @@
-export type GeneralToolName = 'fetchWebContent' | 'searchWeb' | 'getCurrentDate' | 'calculateMath'
+export type GeneralToolName = 'getCurrentDate' | 'calculateMath'
 
 export interface GeneralToolDefinition {
   name: string

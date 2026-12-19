@@ -1,6 +1,7 @@
 import { tool } from '@langchain/core/tools'
 import { z } from 'zod'
 
+import { readToolPreference, toolGate, ToolSelection } from '../toolPermissions'
 import { contentControlTools } from './content-control-tools'
 import { documentTools } from './document-tools'
 import { formattingTools } from './formatting-tools'
@@ -30,9 +31,16 @@ export function getAllWordToolNames(): WordToolName[] {
   return Object.keys(wordToolDefinitions) as WordToolName[]
 }
 
-export function createWordTools(enabledTools?: WordToolName[]) {
+export function loadEnabledWordTools(): WordToolName[] {
+  return readToolPreference('enabledWordTools', getAllWordToolNames(), getAllWordToolNames())
+}
+
+export function createWordTools(enabledTools?: ToolSelection<WordToolName>) {
+  // Nur das Weglassen gibt alle frei; leere, kaputte oder unbekannte Auswahl gibt nichts frei.
+  const allNames = getAllWordToolNames()
+  const gate = toolGate(enabledTools, allNames, allNames)
   const tools = Object.entries(wordToolDefinitions)
-    .filter(([name]) => !enabledTools || enabledTools.includes(name as WordToolName))
+    .filter(([name]) => gate.offered.includes(name as WordToolName))
     .map(([, def]) => {
       const schemaObj: Record<string, z.ZodTypeAny> = {}
 
@@ -69,6 +77,7 @@ export function createWordTools(enabledTools?: WordToolName[]) {
 
       return tool(
         async input => {
+          gate.assertAllowed(def.name as WordToolName)
           try {
             return await def.execute(input)
           } catch (error: any) {

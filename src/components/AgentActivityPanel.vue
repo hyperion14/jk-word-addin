@@ -117,7 +117,6 @@ function onToolCall(toolName: string, args: any) {
 
   currentTool.value = { name: toolName }
   executionStart.value = Date.now()
-
 }
 
 function onToolResult(toolName: string, result: any) {

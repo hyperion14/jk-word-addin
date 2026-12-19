@@ -166,20 +166,21 @@ import {
   Square,
 } from 'lucide-vue-next'
 import { v4 as uuidv4 } from 'uuid'
-import { computed, nextTick, onBeforeMount, ref, watch } from 'vue'
+import { computed, nextTick, onActivated, onBeforeMount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
 import { insertFormattedResult, insertResult } from '@/api/common'
 import { getAgentResponse, getChatResponse } from '@/api/union'
-import useSettingForm from '@/utils/settingForm'
+import { getActiveTools } from '@/utils/activeTools'
+import { buildChatMessages } from '@/utils/chatMessages'
 import { checkAuth } from '@/utils/common'
 import { buildInPrompt, getBuiltInPrompt } from '@/utils/constant'
+import { logDiagnostic } from '@/utils/diagnostics'
 import { localStorageKey } from '@/utils/enum'
-import { createGeneralTools, GeneralToolName } from '@/utils/generalTools'
 import { message as messageUtil } from '@/utils/message'
+import useSettingForm from '@/utils/settingForm'
 import { settingPreset } from '@/utils/settingPreset'
-import { createWordTools, WordToolName } from '@/utils/wordTools'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -190,7 +191,7 @@ const settingForm = useSettingForm()
 const selectedProvider = ref(settingForm.value.api)
 
 // Sync local ref with settingForm
-watch(selectedProvider, (newProvider) => {
+watch(selectedProvider, newProvider => {
   settingForm.value.api = newProvider
 })
 
@@ -205,77 +206,13 @@ const savedPrompts = ref<SavedPrompt[]>([])
 const selectedPromptId = ref<string>('')
 const customSystemPrompt = ref<string>('')
 
-const allWordToolNames: WordToolName[] = [
-  'getSelectedText',
-  'getDocumentContent',
-  'insertText',
-  'replaceSelectedText',
-  'appendText',
-  'insertParagraph',
-  'formatText',
-  'searchAndReplace',
-  'getDocumentProperties',
-  'insertTable',
-  'insertList',
-  'deleteText',
-  'clearFormatting',
-  'setFontName',
-  'insertPageBreak',
-  'getRangeInfo',
-  'selectText',
-  'insertImage',
-  'getTableInfo',
-  'insertBookmark',
-  'goToBookmark',
-  'insertContentControl',
-  'findText',
-]
-
-const allGeneralToolNames: GeneralToolName[] = ['fetchWebContent', 'searchWeb', 'getCurrentDate', 'calculateMath']
-
-// Tool state
-const enabledWordTools = ref<WordToolName[]>(loadEnabledWordTools())
-const enabledGeneralTools = ref<GeneralToolName[]>(loadEnabledGeneralTools())
-
-function loadEnabledWordTools(): WordToolName[] {
-  const stored = localStorage.getItem('enabledWordTools')
-  if (stored) {
-    try {
-      const parsed = JSON.parse(stored)
-      return parsed.filter((name: string) => allWordToolNames.includes(name as WordToolName))
-    } catch {
-      return [...allWordToolNames]
-    }
-  }
-  return [...allWordToolNames]
-}
-
-function loadEnabledGeneralTools(): GeneralToolName[] {
-  const stored = localStorage.getItem('enabledGeneralTools')
-  if (stored) {
-    try {
-      const parsed = JSON.parse(stored)
-      return parsed.filter((name: string) => allGeneralToolNames.includes(name as GeneralToolName))
-    } catch {
-      return [...allGeneralToolNames]
-    }
-  }
-  return [...allGeneralToolNames]
-}
-
-function getActiveTools() {
-  const wordTools = createWordTools(enabledWordTools.value)
-  const generalTools = createGeneralTools(enabledGeneralTools.value)
-  return [...generalTools, ...wordTools]
-}
-
 function loadSavedPrompts() {
   const stored = localStorage.getItem('savedPrompts')
   if (stored) {
     try {
       savedPrompts.value = JSON.parse(stored)
     } catch (error) {
-      console.error('Error loading saved prompts:', error)
+      logDiagnostic('error', '[Prompts] Error loading saved prompts', { error })
       savedPrompts.value = []
     }
   }
@@ -349,11 +286,18 @@ const getCustomModels = (key: string, oldKey: string): string[] => {
   return []
 }
 
+// Modell-Listen liegen in localStorage (nicht reaktiv). reloadSettings erhoeht den Zaehler, damit die Liste nach
+// der Rueckkehr aus den Einstellungen (keep-alive) neu gelesen wird, auch ohne Provider-Wechsel.
+const modelOptionsRevision = ref(0)
+
 const currentModelOptions = computed(() => {
+  void modelOptionsRevision.value
   let presetOptions: string[] = []
   let customModels: string[] = []
 
-  switch (selectedProvider.value) {  // Use selectedProvider instead of settingForm.value.api
+  switch (
+    selectedProvider.value // Use selectedProvider instead of settingForm.value.api
+  ) {
     case 'official':
       presetOptions = settingPreset.officialModelSelect.optionList || []
       customModels = getCustomModels('customModels', 'customModel')
@@ -520,10 +464,10 @@ async function sendMessage() {
   try {
     await processChat(fullMessage, undefined)
   } catch (error: any) {
-    if (error.name === 'AbortError') {
+    if (error?.name === 'AbortError') {
       messageUtil.info(t('generationStop'))
     } else {
-      console.error(error)
+      logDiagnostic('error', '[Chat] Failed to send message', { error, threadId: threadId.value })
       const errMsg = error?.message || String(error)
       messageUtil.error(`${t('failedToResponse')}: ${errMsg}`)
       history.value.pop()
@@ -566,10 +510,10 @@ async function applyQuickAction(actionKey: keyof typeof buildInPrompt) {
   try {
     await processChat(userMessage, systemMessage)
   } catch (error: any) {
-    if (error.name === 'AbortError') {
+    if (error?.name === 'AbortError') {
       messageUtil.info(t('generationStop'))
     } else {
-      console.error(error)
+      logDiagnostic('error', '[Chat] Failed to process action', { error, threadId: threadId.value })
       const errMsg = error?.message || String(error)
       messageUtil.error(`${t('failedToProcessAction')}: ${errMsg}`)
       history.value.pop()
@@ -590,7 +534,7 @@ You are a highly skilled Microsoft Word Expert Agent. Your goal is to assist use
 - You understand document structure, typography, and professional writing standards.
 
 # Guidelines
-1. **Tool First**: If a request requires document modification or inspection or web search and fetch, prioritize using the available tools.
+1. **Tool First**: If a request requires document modification or inspection, prioritize using the available tools. You have no web access.
 2. **Accuracy**: Ensure formatting and content changes are precise and follow the user's intent.
 3. **Conciseness**: Provide brief, helpful explanations of your actions.
 4. **Language**: You must communicate entirely in ${lang}.
@@ -611,14 +555,10 @@ async function processChat(userMessage: HumanMessage, systemMessage?: string) {
   const finalSystemMessage =
     customSystemPrompt.value || systemMessage || (isAgentMode ? agentPrompt(lang) : standardPrompt(lang))
 
-  const defaultSystemMessage = new SystemMessage(finalSystemMessage)
+  // Upstream #126: Systemnachricht immer zuerst, danach der ganze Verlauf
+  history.value.push(userMessage)
+  const finalMessages = buildChatMessages(finalSystemMessage, history.value)
 
-  const finalMessages = [defaultSystemMessage, userMessage]
-  if (history.value.length === 0) {
-    history.value.push(...finalMessages)
-  } else {
-    history.value.push(userMessage)
-  }
   // Build provider configuration
   const providerConfigs: Record<string, any> = {
     official: {
@@ -689,9 +629,9 @@ async function processChat(userMessage: HumanMessage, systemMessage?: string) {
   // Use agent mode with tools if enabled
   // Note: OpenWebUI doesn't support tool calling, so we fall back to normal chat mode
   const useAgentMode = isAgentMode && provider !== 'openwebui'
-  
+
   if (isAgentMode && provider === 'openwebui') {
-    console.warn('[HomePage] OpenWebUI does not support agent mode with tools. Falling back to normal chat mode.')
+    logDiagnostic('warn', '[HomePage] OpenWebUI does not support agent mode, falling back to chat')
     messageUtil.warning('OpenWebUI does not support Agent mode. Using normal chat instead.')
   }
 
@@ -718,13 +658,13 @@ async function processChat(userMessage: HumanMessage, systemMessage?: string) {
         history.value[lastIndex] = new AIMessage(currentContent + `\n\n🔧 Calling tool: ${toolName}...`)
         scrollToBottom()
       },
-      onToolResult: (toolName: string, _result: string) => {
+      onToolResult: (toolName: string, _result: string, status?: 'success' | 'error') => {
         // Update with tool result
         const lastIndex = history.value.length - 1
         const currentContent = getMessageText(history.value[lastIndex])
         const updatedContent = currentContent.replace(
           `🔧 Calling tool: ${toolName}...`,
-          `✅ Tool ${toolName} completed`,
+          status === 'error' ? `❌ Tool ${toolName} failed` : `✅ Tool ${toolName} completed`,
         )
         history.value[lastIndex] = new AIMessage(updatedContent)
         scrollToBottom()
@@ -879,6 +819,19 @@ const addWatch = () => {
 async function initData() {
   insertType.value = (localStorage.getItem(localStorageKey.insertType) as insertTypes) || 'replace'
 }
+
+// Mit keep-alive (App.vue) wird die Seite nicht neu gebaut: Einstellungen und Prompts bei jeder Aktivierung
+// frisch laden, wie frueher beim Neu-Mount. Der Chatverlauf bleibt erhalten.
+function reloadSettings() {
+  settingForm.value = useSettingForm().value
+  selectedProvider.value = settingForm.value.api
+  modelOptionsRevision.value++
+  loadSavedPrompts()
+}
+
+onActivated(() => {
+  reloadSettings()
+})
 
 onBeforeMount(() => {
   addWatch()

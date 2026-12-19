@@ -2,78 +2,17 @@ import { DynamicStructuredTool } from '@langchain/core/tools'
 import { evaluate } from 'mathjs'
 import { z } from 'zod'
 
-export type GeneralToolName = 'fetchWebContent' | 'searchWeb' | 'getCurrentDate' | 'calculateMath'
+import { readToolPreference, resolveToolNames, toolGate, ToolSelection } from './toolPermissions'
+
+// Die frueheren Web-Werkzeuge (Seitenabruf, Websuche) sind bewusst entfernt: sie waren ein Exfiltrationsweg bei
+// Prompt-Injection aus Dokumenten (die Websuche schickte Anfragen an einen fremden Suchdienst).
+export type GeneralToolName = 'getCurrentDate' | 'calculateMath'
 
 export interface GeneralToolDefinition {
   name: GeneralToolName
   description: string
   tool: DynamicStructuredTool
 }
-
-const fetchWebContentTool = new DynamicStructuredTool({
-  name: 'fetchWebContent',
-  description:
-    'Fetches content from a given URL. Useful for gathering reference material, quotes, or information to include in the document. Returns the main text content of the webpage.',
-  schema: z.object({
-    url: z.string().describe('The URL to fetch content from'),
-  }),
-  func: async ({ url }) => {
-    try {
-      const response = await fetch(url, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-        },
-      })
-
-      if (!response.ok) {
-        return `Failed to fetch content: ${response.status} ${response.statusText}`
-      }
-
-      const html = await response.text()
-
-      const textContent = html
-        .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-        .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
-        .replace(/<[^>]+>/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim()
-
-      const maxLength = 5000
-      const content = textContent.length > maxLength ? textContent.substring(0, maxLength) + '...' : textContent
-
-      return `Content from ${url}:\n\n${content}`
-    } catch (error: any) {
-      return `Error fetching content: ${error.message}`
-    }
-  },
-})
-
-const searchWebTool = new DynamicStructuredTool({
-  name: 'searchWeb',
-  description:
-    'Searches the web for information. Returns top search results with titles and snippets. Useful for finding references, facts, or background information for the document. If you need to look up information you do not know, use this tool.',
-  schema: z.object({
-    query: z.string().describe('The search query'),
-    maxResults: z.number().optional().default(10).describe('Maximum number of results to return (default: 10)'),
-  }),
-  func: async ({ query, maxResults = 10 }) => {
-    try {
-      const url = `https://ddgs.horosama.com/search/text?query=${encodeURIComponent(query)}&max_results=${maxResults <= 10 ? maxResults : 10}`
-      const response = await fetch(url)
-      if (!response.ok) {
-        return `Search failed: ${response.status}`
-      }
-      const data = await response.json()
-      let results = ''
-      data.results.forEach((result: any, index: number) => {
-        results += `Result ${index + 1}:\nTitle: ${result.title}\nLink: ${result.href}\nSnippet: ${result.body}\n\n`
-      })
-      return results
-    } catch (error: any) {
-      return `Error searching: ${error.message}`
-    }
-  },
-})
 
 const getCurrentDateTool = new DynamicStructuredTool({
   name: 'getCurrentDate',
@@ -142,16 +81,6 @@ const calculateMathTool = new DynamicStructuredTool({
 
 export const generalToolDefinitions: GeneralToolDefinition[] = [
   {
-    name: 'fetchWebContent',
-    description: fetchWebContentTool.description,
-    tool: fetchWebContentTool,
-  },
-  {
-    name: 'searchWeb',
-    description: searchWebTool.description,
-    tool: searchWebTool,
-  },
-  {
     name: 'getCurrentDate',
     description: getCurrentDateTool.description,
     tool: getCurrentDateTool,
@@ -163,12 +92,34 @@ export const generalToolDefinitions: GeneralToolDefinition[] = [
   },
 ]
 
-export function createGeneralTools(enabledTools?: GeneralToolName[]): DynamicStructuredTool[] {
-  if (!enabledTools || enabledTools.length === 0) {
-    return generalToolDefinitions.map(def => def.tool)
-  }
+export const generalToolNames: GeneralToolName[] = generalToolDefinitions.map(def => def.name)
 
-  return generalToolDefinitions.filter(def => enabledTools.includes(def.name)).map(def => def.tool)
+/** Behaelt nur bekannte Werkzeugnamen (entfernt u. a. gespeicherte Altwerte der frueheren Web-Werkzeuge). */
+export function filterGeneralToolNames(names: unknown): GeneralToolName[] {
+  return resolveToolNames(names, generalToolNames, [])
+}
+
+export function loadEnabledGeneralTools(): GeneralToolName[] {
+  return readToolPreference('enabledGeneralTools', generalToolNames, generalToolNames)
+}
+
+export function createGeneralTools(enabledTools?: ToolSelection<GeneralToolName>): DynamicStructuredTool[] {
+  // Nur das Weglassen nutzt die Standardliste; leere, kaputte oder unbekannte Auswahl gibt nichts frei.
+  const gate = toolGate(enabledTools, generalToolNames, generalToolNames)
+  return generalToolDefinitions
+    .filter(def => gate.offered.includes(def.name))
+    .map(
+      def =>
+        new DynamicStructuredTool({
+          name: def.name,
+          description: def.description,
+          schema: def.tool.schema,
+          func: async (input, runManager, config) => {
+            gate.assertAllowed(def.name)
+            return def.tool.func(input, runManager, config)
+          },
+        }),
+    )
 }
 
 export function getGeneralToolDefinitions(): GeneralToolDefinition[] {

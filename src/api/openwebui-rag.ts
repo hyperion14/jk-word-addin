@@ -15,7 +15,7 @@ export interface KnowledgeBase {
   name: string
   description: string
   meta: Record<string, any> | null
-  access_grants: Array<{ principal_type: string; principal_id: string; permission: string }>
+  access_grants: { principal_type: string; principal_id: string; permission: string }[]
   created_at: number
   updated_at: number
 }
@@ -43,20 +43,16 @@ export interface KnowledgeFileListResponse {
 export interface RetrievalResult {
   distances: number[][]
   documents: string[][]
-  metadatas: Array<Array<Record<string, any>>>
+  metadatas: Record<string, any>[][]
 }
 
 /**
  * Fetch all knowledge bases from Open WebUI
  * GET /api/v1/knowledge/?page=1
  */
-export async function fetchKnowledgeBases(
-  baseURL: string,
-  jwtToken: string,
-): Promise<KnowledgeBase[]> {
+export async function fetchKnowledgeBases(baseURL: string, jwtToken: string): Promise<KnowledgeBase[]> {
   const cleanBaseURL = baseURL.replace(/\/$/, '')
   const url = `${cleanBaseURL}/api/v1/knowledge/`
-
 
   const response = await fetch(url, {
     headers: {
@@ -89,7 +85,6 @@ export async function fetchKnowledgeFiles(
 ): Promise<KnowledgeFile[]> {
   const cleanBaseURL = baseURL.replace(/\/$/, '')
   const url = `${cleanBaseURL}/api/v1/knowledge/${knowledgeBaseId}/files`
-
 
   const response = await fetch(url, {
     headers: {
@@ -125,7 +120,6 @@ export async function queryKnowledge(
 ): Promise<RetrievalResult> {
   const cleanBaseURL = baseURL.replace(/\/$/, '')
   const url = `${cleanBaseURL}/api/v1/retrieval/query/collection`
-
 
   const response = await fetch(url, {
     method: 'POST',

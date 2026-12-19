@@ -3,13 +3,11 @@ FROM node:22.21.1-alpine3.22 as build-stage
 WORKDIR /app
 
 # 复制项目文件并安装依赖
-COPY package.json yarn.lock ./
-RUN yarn config set network-timeout 300000
+COPY package.json package-lock.json ./
 RUN apk add g++ make py3-pip
-RUN yarn global add node-gyp
-RUN yarn install
+RUN npm ci
 COPY . .
-RUN yarn run build
+RUN npm run build
 
 # 第二阶段：使用Nginx构建生产环境镜像
 FROM nginx:alpine

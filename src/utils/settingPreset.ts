@@ -1,5 +1,5 @@
-import { i18n } from '@/i18n'
 import { getPluginURL, resolveBaseURL } from '@/composables/useOpenWebUIInstance'
+import { i18n } from '@/i18n'
 
 import { forceNumber, optionLists } from './common'
 import {

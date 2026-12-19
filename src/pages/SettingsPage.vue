@@ -68,10 +68,7 @@
                 <label class="setting-label">{{ $t('providerLabel') }}</label>
               </div>
               <div style="width: 100%">
-                <select 
-                  v-model="selectedProvider"
-                  class="select-input"
-                >
+                <select v-model="selectedProvider" class="select-input">
                   <option v-for="item in settingPreset.api.optionObj" :key="item.value" :value="item.value">
                     {{ item.label }}
                   </option>
@@ -148,7 +145,7 @@
                       type="text"
                       :placeholder="$t('openwebuiBaseURLPlaceholder')"
                       disabled
-                      style="background-color: #f6f8fa; cursor: not-allowed;"
+                      style="background-color: #f6f8fa; cursor: not-allowed"
                     />
                   </div>
                 </div>
@@ -162,12 +159,8 @@
                     <label class="setting-label">{{ $t(getLabel(item)) }}</label>
                     <!-- Hint for JWT Token - shows the OpenWebUI URL -->
                     <small v-if="platform === 'openwebui' && item === 'openwebuiAPIKey'" class="setting-hint">
-                      <span v-if="settingForm.openwebuiURL">
-                        Get JWT token from: {{ settingForm.openwebuiURL }}
-                      </span>
-                      <span v-else>
-                        Get JWT token from your Open-WebUI instance (enter URL above)
-                      </span>
+                      <span v-if="settingForm.openwebuiURL"> Get JWT token from: {{ settingForm.openwebuiURL }} </span>
+                      <span v-else> Get JWT token from your Open-WebUI instance (enter URL above) </span>
                     </small>
                   </div>
                   <div class="setting-control full-width">
@@ -501,21 +494,21 @@ import { onBeforeMount, ref, toRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { fetchOpenWebUIModels, loadOpenWebUIModels, saveOpenWebUIModels } from '@/api/openwebui'
-import useSettingForm from '@/utils/settingForm'
-import { SettingsStorage } from '@/settings/storage'
+import { useOpenWebUIURLResolver } from '@/composables/useOpenWebUIInstance'
 import { getLabel, getPlaceholder } from '@/utils/common'
 import { apiDisplayNames, availableAPIs, buildInPrompt } from '@/utils/constant'
-import { getGeneralToolDefinitions } from '@/utils/generalTools'
+import { logDiagnostic } from '@/utils/diagnostics'
+import { getGeneralToolDefinitions, loadEnabledGeneralTools } from '@/utils/generalTools'
+import useSettingForm from '@/utils/settingForm'
 import { Setting_Names, SettingNames, settingPreset } from '@/utils/settingPreset'
-import { getWordToolDefinitions } from '@/utils/wordTools'
-import { useOpenWebUIURLResolver } from '@/composables/useOpenWebUIInstance'
+import { getWordToolDefinitions, loadEnabledWordTools } from '@/utils/wordTools'
 
 const router = useRouter()
 const settingForm = useSettingForm()
 
 const selectedProvider = ref(settingForm.value.api)
 
-watch(selectedProvider, (newProvider) => {
+watch(selectedProvider, newProvider => {
   settingForm.value.api = newProvider
 })
 
@@ -532,7 +525,7 @@ useOpenWebUIURLResolver(
         refreshOpenWebUIModels()
       }, 500)
     }
-  }
+  },
 )
 
 // Watch for API provider changes to auto-fetch OpenWebUI models
@@ -571,10 +564,10 @@ const addWatch = () => {
   Setting_Names.forEach((key: SettingNames) => {
     watch(
       () => settingForm.value[key as keyof typeof settingForm.value],
-      (newValue) => {
+      newValue => {
         const preset = settingPreset[key]
         if (preset && preset.saveFunc) {
-          (preset as any).saveFunc(newValue)
+          ;(preset as any).saveFunc(newValue)
         } else if (preset && preset.saveKey) {
           localStorage.setItem(preset.saveKey, String(newValue))
         } else {
@@ -706,9 +699,7 @@ const getApiSelectSettings = (platform: string) => {
   const formKeys = Object.keys(settingForm.value).filter(key => key.startsWith(platform))
 
   return formKeys.filter(
-    key =>
-      settingPreset[key as SettingNames] &&
-      (settingPreset as any)[key as SettingNames]?.type === 'select',
+    key => settingPreset[key as SettingNames] && (settingPreset as any)[key as SettingNames]?.type === 'select',
   )
 }
 
@@ -865,7 +856,7 @@ const loadBuiltInPrompts = () => {
         }
       })
     } catch (error) {
-      console.error('Error loading custom built-in prompts:', error)
+      logDiagnostic('error', '[Settings] Error loading custom built-in prompts', { error })
     }
   }
 }
@@ -931,30 +922,9 @@ const getUserPromptPreview = (userFunc: (text: string, language: string) => stri
 }
 
 const loadToolPreferences = () => {
-  const wordTools = localStorage.getItem('enabledWordTools')
-  const generalTools = localStorage.getItem('enabledGeneralTools')
-
-  if (wordTools) {
-    try {
-      enabledWordTools.value = new Set(JSON.parse(wordTools))
-    } catch {
-      enabledWordTools.value = new Set(Object.values(getWordToolDefinitions()).map(t => t.name))
-    }
-  } else {
-    enabledWordTools.value = new Set(Object.values(getWordToolDefinitions()).map(t => t.name))
-  }
-
-  if (generalTools) {
-    try {
-      enabledGeneralTools.value = new Set(JSON.parse(generalTools))
-    } catch {
-      const generalToolNames = getGeneralToolDefinitions().map(t => t.name)
-      enabledGeneralTools.value = new Set(generalToolNames)
-    }
-  } else {
-    const generalToolNames = getGeneralToolDefinitions().map(t => t.name)
-    enabledGeneralTools.value = new Set(generalToolNames)
-  }
+  // Dieselben Lader wie bei der Ausfuehrung: die Anzeige zeigt genau die wirksamen Freigaben.
+  enabledWordTools.value = new Set(loadEnabledWordTools())
+  enabledGeneralTools.value = new Set(loadEnabledGeneralTools())
 }
 
 const saveToolPreferences = () => {

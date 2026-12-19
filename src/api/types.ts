@@ -77,7 +77,7 @@ export interface AgentOptions extends BaseChatCompletionOptions {
   provider: supportedProviders
   tools?: any[]
   onToolCall?: (toolName: string, args: any) => void
-  onToolResult?: (toolName: string, result: string) => void
+  onToolResult?: (toolName: string, result: string, status?: 'success' | 'error') => void
   // Provider-specific options
   model?: string
   config?: {

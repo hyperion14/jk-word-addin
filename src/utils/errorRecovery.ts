@@ -1,3 +1,5 @@
+import { logDiagnostic } from './diagnostics'
+
 /**
  * Error Recovery System
  * Provides automatic retry logic with exponential backoff for transient failures
@@ -85,7 +87,7 @@ export async function withFallbacks<T>(
 
       // Continue to next fallback
       if (i < operations.length - 1) {
-        console.warn(`Operation ${i} failed, trying fallback ${i + 1}:`, error)
+        logDiagnostic('warn', '[Recovery] Operation failed, trying fallback', { error })
       }
     }
   }

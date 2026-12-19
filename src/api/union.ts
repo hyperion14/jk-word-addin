@@ -1,10 +1,11 @@
 import { BaseChatModel } from '@langchain/core/language_models/chat_models'
 import { ChatGoogleGenerativeAI } from '@langchain/google-genai'
 import { ChatGroq } from '@langchain/groq'
-import { MemorySaver } from '@langchain/langgraph'
 import { ChatOllama } from '@langchain/ollama'
 import { AzureChatOpenAI, ChatOpenAI } from '@langchain/openai'
 import { createAgent } from 'langchain'
+
+import { logDiagnostic } from '@/utils/diagnostics'
 
 import { MistralChat } from './mistralChat'
 import {
@@ -84,8 +85,6 @@ const ModelCreators: Record<string, (opts: any) => BaseChatModel> = {
   openwebui: null, // Handled separately via direct fetch (OpenWebUI rejects ChatOpenAI's extra params)
 }
 
-const checkpointer = new MemorySaver()
-
 async function executeChatFlow(model: BaseChatModel, options: ProviderOptions): Promise<void> {
   try {
     // Stream directly from model - avoids LangGraph agent overhead
@@ -109,7 +108,7 @@ async function executeChatFlow(model: BaseChatModel, options: ProviderOptions): 
       throw error
     }
     options.errorIssue.value = true
-    console.error(error)
+    logDiagnostic('error', '[Chat] Error', { error, threadId: options.threadId })
   } finally {
     options.loading.value = false
   }
@@ -117,10 +116,11 @@ async function executeChatFlow(model: BaseChatModel, options: ProviderOptions): 
 
 async function executeAgentFlow(model: BaseChatModel, options: AgentOptions): Promise<void> {
   try {
+    // Kein Checkpointer: die HomePage schickt bei jedem Lauf den ganzen Verlauf (buildChatMessages). Ein
+    // Checkpointer haengte ihn erneut an den gespeicherten Thread an (doppelter Verlauf, zweite Systemnachricht).
     const agent = createAgent({
       model,
       tools: options.tools || [],
-      checkpointer,
     })
 
     const stream = await agent.stream(
@@ -135,14 +135,11 @@ async function executeAgentFlow(model: BaseChatModel, options: AgentOptions): Pr
     )
 
     let fullContent = ''
-    let stepCount = 0
 
     for await (const step of stream) {
       if (options.abortSignal?.aborted) {
         break
       }
-
-      stepCount++
 
       const messages = step.messages || []
       const lastMessage = messages[messages.length - 1]
@@ -165,7 +162,7 @@ async function executeAgentFlow(model: BaseChatModel, options: AgentOptions): Pr
         const toolName = msg.name || 'unknown'
         const toolContent = String(msg.content || '')
         if (options.onToolResult) {
-          options.onToolResult(toolName, toolContent)
+          options.onToolResult(toolName, toolContent, msg.status)
         }
       }
 
@@ -183,7 +180,7 @@ async function executeAgentFlow(model: BaseChatModel, options: AgentOptions): Pr
       throw error
     }
     options.errorIssue.value = true
-    console.error('[Agent] Error:', error)
+    logDiagnostic('error', '[Agent] Error', { error, threadId: options.threadId })
   } finally {
     options.loading.value = false
   }
@@ -193,7 +190,7 @@ async function executeOpenWebUIChatFlow(options: ProviderOptions): Promise<void>
   const opts = options as unknown as OpenWebUIOptions
   const baseURL = opts.openwebuiBaseURL.replace(/\/$/, '')
 
-  const messages = options.messages.map((msg) => {
+  const messages = options.messages.map(msg => {
     const type = (msg as any)._getType?.() || 'user'
     const role = type === 'human' ? 'user' : type === 'ai' ? 'assistant' : type === 'system' ? 'system' : 'user'
     const content = typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content)
@@ -260,7 +257,7 @@ async function executeOpenWebUIChatFlow(options: ProviderOptions): Promise<void>
       throw error
     }
     options.errorIssue.value = true
-    console.error(error)
+    logDiagnostic('error', '[OpenWebUI] Chat error', { error, threadId: options.threadId })
   } finally {
     options.loading.value = false
   }

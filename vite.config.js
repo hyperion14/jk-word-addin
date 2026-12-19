@@ -14,4 +14,22 @@ export default defineConfig({
       'node:async_hooks': fileURLToPath(new URL('./async_hook.js', import.meta.url)),
     },
   },
+  test: {
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'node',
+          include: ['src/**/*.test.ts'],
+          exclude: ['src/**/*.client.test.ts'],
+          environment: 'node',
+        },
+      },
+      // Komponenten-Tests: Vue-SFCs fuer den Client-Renderer kompiliert (im Environment 'node' waeren sie SSR).
+      {
+        extends: true,
+        test: { name: 'client', include: ['src/**/*.client.test.ts'], environment: './src/test/clientEnvironment.ts' },
+      },
+    ],
+  },
 })

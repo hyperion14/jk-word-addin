@@ -1,0 +1,117 @@
+# ARCHITECTURE: Sicherheit des Word-Add-ins
+
+IST-Stand nach Paket word-haertung Teil 1 (Branch `word-haertung-1`, 19.12.2026). Herleitung und Commits:
+`docs/word-haertung/plan.md`, Security-Review `docs/word-haertung/security-review.md` (SR-1 bis SR-10, alle niedrig).
+
+## Bedrohungsbild
+
+Das Add-in (Vue 3, Office.js, LangChain-Agent) laeuft als Taskpane im Office-iframe und wird als nginx-Container
+ausgeliefert (`Dockerfile`, `nginx.conf`, Ursprung `https://wordai.hekanet.de`). Es liest Dokumentinhalt und schickt
+ihn an den gewaehlten Modellanbieter. Das ist der einzige gewollte Datenweg nach aussen.
+
+Das Hauptrisiko ist Prompt-Injection: Text im Dokument bringt den Agenten dazu, Werkzeuge aufzurufen. Deshalb darf kein
+Agent-Werkzeug einen Netzwerkweg haben. Die zweite Grenze ist die CSP, die direkte Verbindungen des Browsers begrenzt.
+
+## Agent-Werkzeuge
+
+- Die Web-Werkzeuge `fetchWebContent` (Seitenabruf) und `searchWeb` (Websuche ueber den fremden Dienst
+  `ddgs.horosama.com`) sind entfernt: aus `src/utils/generalTools.ts`, `src/types/tools.ts`, der Oberflaeche, i18n und
+  dem Agent-Prompt ("You have no web access."). `src/build.test.ts` baut `dist/` und prueft, dass der Suchdienst darin
+  nicht vorkommt. Die Namen stehen nur zusammengesetzt in `src/test/legacy.ts`.
+- Es bleiben die allgemeinen Werkzeuge `getCurrentDate` und `calculateMath` sowie 21 Word-Werkzeuge (lesend und
+  schreibend). Keines davon spricht das Netz an.
+- Freigaben (`src/utils/toolPermissions.ts`): `toolGate` prueft zweimal. Beim Anbieten registriert es nur freigegebene
+  Werkzeuge, bei jeder Ausfuehrung liest `assertAllowed` die Freigabe neu. Fail-closed: Kaputtes JSON, Nicht-Arrays und
+  Listen mit nur unbekannten Namen geben nichts frei. Nur ein fehlender Eintrag nimmt die Defaults. Gespeicherte Altnamen
+  werden beim Lesen herausgefiltert (`readToolPreference`, `src/settings/storage.ts` fuer `tools.generalTools`). Im
+  localStorage bleiben sie aber stehen, bis der Nutzer neu speichert (SR-9).
+- Restrisiko: Schreibende Word-Werkzeuge laufen ohne Rueckfrage. Eine Injection kann also das Dokument veraendern,
+  aber nichts nach aussen schicken. `calculateMath` (`mathjs.evaluate`) kann die Taskpane lahmlegen. Exportierte
+  Werkzeugdefinitionen enthalten noch die Ausfuehrungsfunktion. Heute nutzt nur die Anzeige diese Exporte, und neue
+  Aufrufer muessen ueber `getActiveTools` gehen (SR-8).
+
+## Logging
+
+- Eigener Code loggt nur ueber `logDiagnostic` (`src/utils/diagnostics.ts`, wortgleich mit Upstream `05c83e5`). Die
+  Funktion arbeitet mit einer Allowlist: durch kommen feste Ereignisnamen, Zahlenfelder, Korrelations-IDs, bekannte
+  Fehlerklassen und -codes. Meldungstexte, Stacks, Request-Bodies, URLs und Header fallen weg. Keys, Prompts und
+  Dokumenttext erscheinen also nicht in der Konsole. `app.config.errorHandler` in `src/main.ts` ersetzt Vues
+  Standardausgabe.
+- Durchsetzung: ESLint `no-console: 'error'` (auch fuer `.vue`), Ausnahme nur `diagnostics.ts`. Das greift nur bei
+  `npm run lint`, nicht in `npm test` und nicht im Docker-Build. Lint gehoert deshalb zu jedem Paketlauf (SR-4).
+- `src/utils/activityLog.ts` haelt Werkzeugaufrufe nur im Speicher, ohne Konsole und ohne Persistenz.
+- Restrisiko, akzeptiert (SR-5, SR-6): Mitgelieferte Bibliotheken (OpenAI-SSE-Parser, `@langchain/openai`, langgraph,
+  Google-SDK) schreiben auf seltenen Fehlerpfaden Stream-Chunks oder Werkzeugargumente mit `console.*` in die Konsole.
+  Dasselbe gilt fuer ein fehlgeschlagenes `Word.run` in `src/api/common.ts` ("Uncaught (in promise)"). Die Ausgabe bleibt
+  lokal im Browser. Konsolen-Ausgaben gehoeren deshalb nicht ungeprueft in Tickets.
+
+## HTTP-Header und CSP (`nginx.conf`, location `/`)
+
+```
+Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' https://appsforoffice.microsoft.com;
+  connect-src 'self' https://api.mistral.ai https://api.openai.com https://api.groq.com
+  https://generativelanguage.googleapis.com; img-src 'self' data:; style-src 'self' 'unsafe-inline';
+  object-src 'none'; base-uri 'self'
+X-Content-Type-Options: nosniff
+Referrer-Policy: no-referrer
+```
+
+Alle drei Header werden mit `always` gesetzt, also auch fuer Fehlerseiten. `src/nginx.test.ts` prueft die exakte
+Zeichenkette.
+
+**Die CSP laeuft vorerst nur als `Content-Security-Policy-Report-Only`** (word-haertung-1-fix, M3): Sie ist in keinem
+echten Office-Host getestet. Der Browser blockt nichts, meldet Verstoesse aber in der Konsole ("[Report Only] Refused
+to ..."; es gibt keinen `report-uri`). `nosniff` und `no-referrer` sind scharf. **Nach erfolgreichem Rauchtest in Word
+Desktop und Word im Web (SR-3 unten) auf die erzwingende `Content-Security-Policy` mit gleichem Inhalt umstellen** und
+`src/nginx.test.ts` mit anpassen. Bis dahin schuetzt die CSP nicht; die Aussagen unten zu `connect-src` gelten erst
+danach.
+
+- Ein `frame-ancestors` bzw. `X-Frame-Options` fehlt bewusst, weil die Taskpane im Office-iframe laeuft.
+- `connect-src` enthaelt nur die Hosts, die der Browser-Code direkt anspricht: OWUI same-origin ueber `/bhk-api/` und
+  `/jachat-api/` (`DOMAIN_PROXY_MAP` in `src/composables/useOpenWebUIInstance.ts`; `chat.hekanet.de` und das seit
+  28.09.2026 stillgelegte `chat.bhk-x.de` gehen ueber `/bhk-api/`), dazu Mistral (fest verdrahtet) und
+  die festen Standard-Endpunkte von OpenAI, Groq und Gemini.
+- **Gesperrt sind** Azure (`*.openai.azure.com`), Ollama (Standard `http://localhost:11434`), eine eigene
+  OpenAI-Basis-URL und OWUI-Domains, die nicht in `DOMAIN_PROXY_MAP` stehen und deshalb direkt angesprochen wuerden.
+  Die Oberflaeche bietet diese Anbieter weiter an, sie enden aber mit "Failed to fetch". Das ist Absicht (SR-1).
+  **Regel:** Einen neuen Host nur einzeln und mit Review in `connect-src` aufnehmen, nie `*`, `https:` oder
+  Platzhalter-Domains. Eine pauschal gelockerte `connect-src` oeffnet genau den Abflussweg wieder, den die entfernten
+  Web-Werkzeuge geschlossen haben. Ein weiterer OWUI-Host bekommt besser eine Proxy-Location und einen Eintrag in
+  `DOMAIN_PROXY_MAP`.
+- Wenn das Haus nur OWUI und Mistral nutzt, koennen OpenAI, Groq und Gemini aus `connect-src` gestrichen werden.
+- **Offen vor dem Prod-Deploy (SR-3):** In einem Office-Host ist die CSP noch nicht nachgewiesen. Office.js laedt
+  `microsoftajax.js`, das `eval` enthaelt, und Word Web legt ein verstecktes iframe an (`frame-src` faellt auf `'self'`
+  zurueck). Vor dem Deploy deshalb einen Rauchtest in Word Web und Desktop machen: Taskpane laden, Chat, Agent mit einem
+  Lese- und einem Schreibwerkzeug, Einfuegen. Dabei die Konsole auf "[Report Only] Refused to ..." pruefen (die
+  Report-Only-Phase laeuft, siehe oben). Ist die Konsole sauber, auf erzwingend umstellen. Faellt der Test rot aus, die CSP gezielt um die eine Quelle
+  ergaenzen, nicht pauschal mit `'unsafe-eval'` oder `*`.
+- Die Proxy-Locations (`/bhk-api/`, `/jachat-api/`, `/openwebui-api/`) setzen keine eigenen Sicherheits-Header. OWUI-
+  Antworten kommen dort ohne CSP und ohne `nosniff` auf dem Add-in-Ursprung an (SR-2, niedrig; Kandidat: `nosniff` auf
+  `server`-Ebene, `default-src 'none'; sandbox` je Proxy-Location). Der `/jachat-api/`-Proxy selbst ist eine offene
+  Frage an den Owner.
+
+## Schluessel-Speicherung
+
+API-Keys (`apiKey`, `azureAPIKey`, `geminiAPIKey`, `groqAPIKey`, `mistralAPIKey`, `openwebuiAPIKey`, Schluessel in
+`src/utils/enum.ts`) und das OWUI-JWT liegen im `localStorage` des Add-in-Ursprungs. Das ist ein Owner-Entscheid: Der
+Owner nutzt einen eigenen Key mit geringen Rechten. Deshalb haengt viel an der CSP und daran, dass auf dem Ursprung
+kein fremdes Skript laeuft: kein `v-html`, kein `insertHtml`/`insertOoxml`, Chat-Ausgabe nur als Text.
+
+## Build und Abhaengigkeiten
+
+- Es gibt ein Lockfile: `package-lock.json`. `yarn.lock` ist entfernt, das `Dockerfile` baut mit `npm ci`. Alle
+  Lockfile-Eintraege kommen von `registry.npmjs.org` und haben `integrity`. `src/lockfile.test.ts` prueft, dass nur
+  `package-lock.json` existiert und das `Dockerfile` per `npm ci` daraus baut.
+- `npm audit --omit=dev` findet nichts. 13 Restfunde liegen in Dev-Werkzeugen (commitizen, cz-customizable, dpdm,
+  stylus, node-bump-version). Beheben liessen sie sich nur mit `--force`.
+- `.dockerignore` schliesst `node_modules`, `dist` und `.git` aus. `.env*` und `.claude/` landen im Build-Kontext, aber
+  nicht im Endimage. Dorthin kommen nur `dist` und `nginx.conf` (SR-10).
+- Im Repo liegen noch Upstream-Reste, die nicht zum eigenen Betrieb gehoeren: `release/instant-use/manifest.xml` laedt
+  das Add-in von `word.msq.pub` und nennt `horosama.com` als AppDomain. Nicht installieren. Die Handbuecher
+  `BENUTZERHANDBUCH.md` und `MANUAL.md` beschreiben noch Websuche und Seitenabruf (SR-7).
+
+## Pruefung
+
+`npm run lint`, `npm test` (vitest) und `npm run build`. Die Sicherheits-Tests sind `src/build.test.ts`,
+`src/nginx.test.ts`, `src/lockfile.test.ts`, `src/utils/diagnostics.test.ts`, `src/utils/activeTools.test.ts`,
+`src/utils/generalTools.test.ts` und `src/settings/storage.test.ts`.

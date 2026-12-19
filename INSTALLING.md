@@ -131,19 +131,13 @@ For deploying to all BHK users via Microsoft 365 Admin Center:
 cd /home/developer/projects/production/word-GPT-Plus-for-mistral-and-openwebui/
 
 # Install dependencies
-npm install
-# or
-yarn install
+npm ci
 
 # Start dev server (port 5173 by default)
 npm run dev
-# or
-yarn dev
 
 # Build for production
 npm run build
-# or
-yarn build
 ```
 
 For local development, use the Vite dev server manifest (adjust URLs to `localhost:5173`).
@@ -243,7 +237,7 @@ Networks:  jk-rag-network, jachat-network
 cd /home/developer/projects/production/word-GPT-Plus-for-mistral-and-openwebui/
 
 # Build the Vue app
-yarn build
+npm run build
 
 # Rebuild Docker image
 docker build -t word-gpt-plus-for-mistral-and-openwebui-word-gpt-plus .
