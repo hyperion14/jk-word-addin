@@ -1,5 +1,21 @@
 <template>
   <div>
+    <!-- Token vorhanden, aber nicht per Anmeldung (von Hand unter "Erweitert" eingetragen). Das Formular bleibt darunter
+         sichtbar, damit man sich stattdessen anmelden kann; die Anmeldung ersetzt das Token. -->
+    <template v-if="manuell">
+      <div class="setting-item">
+        <div class="setting-info">
+          <label class="setting-label">{{ $t('owuiManualAccess') }}</label>
+        </div>
+        <div class="setting-control">
+          <button class="add-button" style="white-space: nowrap" type="button" @click="abmelden">
+            {{ $t('owuiRemove') }}
+          </button>
+        </div>
+      </div>
+      <div class="setting-divider" />
+    </template>
+
     <!-- Nicht angemeldet: E-Mail und Passwort. Das Passwort bleibt ein lokales ref, nie in settingForm. -->
     <template v-if="!anzeige">
       <div class="setting-item">
@@ -66,7 +82,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, toRef, watch } from 'vue'
+import { computed, ref, toRef, watch } from 'vue'
 
 import {
   abmelden,
@@ -77,7 +93,9 @@ import {
   useOwuiAnmeldung,
 } from '@/api/openwebuiAuth'
 
-const props = defineProps<{ openwebuiUrl: string }>()
+// token: das Token-Feld der Seite (settingForm.openwebuiAPIKey), damit die Maske Eintippen und Loeschen unter
+// "Erweitert" mitbekommt.
+const props = defineProps<{ openwebuiUrl: string; token: string }>()
 
 const { email, passwort, fehler, laeuft, anmelden } = useOwuiAnmeldung(toRef(props, 'openwebuiUrl'))
 
@@ -91,6 +109,8 @@ const anzeige = ref(leseOwuiAnzeige())
 watch(owuiSitzungZaehler, () => {
   anzeige.value = leseOwuiAnzeige()
 })
+
+const manuell = computed(() => !!props.token && !anzeige.value)
 
 /** Token von Hand geaendert: die Anzeige "Angemeldet als ..." waere falsch. */
 function verwerfen() {

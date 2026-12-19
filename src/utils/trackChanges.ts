@@ -75,17 +75,83 @@ export async function mitAenderungsverfolgung<T>(
 }
 
 /** Schreibzugriffe laufen nacheinander: der Modus gilt fuer das ganze Dokument und darf sich nicht ueberlappen. */
-let letzterSchreibzugriff: Promise<unknown> = Promise.resolve()
+let kette: Promise<void> = Promise.resolve()
+
+/** Wahr, solange ein Auftrag nach Zeitueberschreitung noch laeuft (sein Word.run ist nicht zu Ende). */
+let haengenderAuftrag = false
+
+/** Eingereihte, noch nicht gestartete Auftraege: Ablehnen-Funktionen, damit sie bei einer Zeitueberschreitung frei kommen. */
+const wartende = new Set<() => void>()
+
+/** Zeitgrenze je Schreibauftrag: der Aufrufer bekommt nach dieser Zeit einen Fehler, auch wenn Word noch arbeitet. */
+export const WORD_SCHREIBEN_ZEITGRENZE_MS = 60_000
+
+/** Zeitgrenze gerissen: der Auftrag laeuft noch und kann spaeter schreiben, darum nicht wiederholen. */
+export class WordSchreibZeitueberschreitung extends Error {
+  constructor() {
+    super(
+      `Word write timed out after ${WORD_SCHREIBEN_ZEITGRENZE_MS / 1000} s. The change may still be applied later: ` +
+        'check the document before retrying and do not repeat the same write.',
+    )
+    this.name = 'WordSchreibZeitueberschreitung'
+  }
+}
+
+/** Ein frueherer Auftrag haengt noch: dieser wurde nicht ausgefuehrt, es wurde nichts geschrieben. */
+export class WordSchreibenBlockiert extends Error {
+  constructor() {
+    super('A previous Word write is still pending. No change was made; try again later.')
+    this.name = 'WordSchreibenBlockiert'
+  }
+}
 
 /**
  * Der eine Weg fuer schreibende Word-Zugriffe der KI.
  * Nicht verschachtelt aufrufen: Der innere Aufruf wartet auf den aeusseren und blockiert sich selbst.
+ * Es laeuft nie mehr als ein Word.run gleichzeitig: Die Kette gibt erst nach dem echten Ende des Word.run frei.
+ * Laeuft ein Auftrag laenger als WORD_SCHREIBEN_ZEITGRENZE_MS, bekommt sein Aufrufer WordSchreibZeitueberschreitung
+ * (der Text kann noch erscheinen). Solange dieser Auftrag danach noch laeuft, lehnt wordSchreiben neue Aufrufe sofort
+ * mit WordSchreibenBlockiert ab, ohne Word.run; bereits wartende, noch nicht gestartete Auftraege werden bei der
+ * Zeitueberschreitung ebenso abgelehnt und nie ausgefuehrt. Endet der haengende Auftrag, gilt wieder der Normalbetrieb.
  */
 export function wordSchreiben<T>(schreiben: (context: Word.RequestContext) => Promise<T>): Promise<T> {
-  const lauf = letzterSchreibzugriff.then(() =>
-    Word.run(context => mitAenderungsverfolgung(context, () => schreiben(context))),
-  )
-  // Ein Fehler geht nur an den eigenen Aufrufer, die Kette laeuft weiter.
-  letzterSchreibzugriff = lauf.catch(() => {})
-  return lauf
+  if (haengenderAuftrag) return Promise.reject(new WordSchreibenBlockiert())
+  return new Promise<T>((resolve, reject) => {
+    let abgelehnt = false
+    const ablehnen = () => {
+      abgelehnt = true
+      wartende.delete(ablehnen)
+      reject(new WordSchreibenBlockiert())
+    }
+    wartende.add(ablehnen)
+    kette = kette.then(
+      () =>
+        new Promise<void>(frei => {
+          wartende.delete(ablehnen)
+          if (abgelehnt) return frei()
+          let zeitueberschritten = false
+          const timer = setTimeout(() => {
+            zeitueberschritten = true
+            haengenderAuftrag = true
+            reject(new WordSchreibZeitueberschreitung())
+            for (const lehneAb of [...wartende]) lehneAb()
+          }, WORD_SCHREIBEN_ZEITGRENZE_MS)
+          const ende = () => {
+            clearTimeout(timer)
+            if (zeitueberschritten) haengenderAuftrag = false
+            frei()
+          }
+          new Promise<T>(res => res(Word.run(context => mitAenderungsverfolgung(context, () => schreiben(context)))))
+            .then(
+              wert => {
+                if (!zeitueberschritten) resolve(wert)
+              },
+              fehler => {
+                if (!zeitueberschritten) reject(fehler)
+              },
+            )
+            .finally(ende)
+        }),
+    )
+  })
 }

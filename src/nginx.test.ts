@@ -187,7 +187,13 @@ describe('Dockerfile', () => {
     expect(dockerfile).toMatch(/^COPY nginx\.conf\.template \/etc\/nginx\/templates\/default\.conf\.template$/m)
     expect(dockerfile).toMatch(/^ENV NGINX_ENVSUBST_FILTER=\^CSP_$/m)
     expect(dockerfile).toMatch(/^ENV CSP_CONNECT_SRC_EXTRA=""$/m)
-    expect(dockerfile).not.toMatch(/conf\.d\/default\.conf/)
+  })
+
+  it('entfernt die Stock-Konfiguration vor dem Template (nicht gerendert: kein Start ohne CSP/Proxy)', () => {
+    expect(dockerfile).toMatch(/^RUN rm -f \/etc\/nginx\/conf\.d\/default\.conf$/m)
+    expect(dockerfile.indexOf('rm -f /etc/nginx/conf.d/default.conf')).toBeLessThan(
+      dockerfile.indexOf('COPY nginx.conf.template'),
+    )
   })
 
   it('fuehrt die Pruefung vor envsubst aus (15 < 20-envsubst-on-templates.sh, ausfuehrbar)', () => {
@@ -210,4 +216,28 @@ describe('Proxy-Locations: keine OWUI-Cookies (Review M2)', () => {
     expect(block).toMatch(/^\s*proxy_hide_header Set-Cookie;$/m)
     expect(block).toMatch(/^\s*proxy_set_header Cookie "";$/m)
   })
+})
+
+describe('Proxy-Locations: Browser-Header leeren, Antwort-Header (OWUI >= 0.14.2, nosniff)', () => {
+  const bloecke = template.split(/\n(?=\s*location )/).filter(b => /^\s*location \/[a-z-]+-api\/ \{/.test(b))
+  const browserHeader = ['Origin', 'Referer', 'Sec-Fetch-Site', 'Sec-Fetch-Mode', 'Sec-Fetch-Dest', 'Sec-Fetch-User']
+
+  it.each(['/jachat-api/', '/bhk-api/', '/openwebui-api/'])('%s leert alle Browser-Header Richtung OWUI', pfad => {
+    const block = bloecke.find(b => b.includes(`location ${pfad} {`))
+    expect(block, pfad).toBeDefined()
+    for (const name of browserHeader) {
+      expect(block, `${pfad} ${name}`).toMatch(new RegExp(`^\\s*proxy_set_header ${name} "";$`, 'm'))
+    }
+  })
+
+  it.each(['/jachat-api/', '/bhk-api/', '/openwebui-api/'])(
+    '%s setzt nosniff und no-referrer ohne Doppel-Header',
+    pfad => {
+      const block = bloecke.find(b => b.includes(`location ${pfad} {`))!
+      expect(header(block, 'X-Content-Type-Options'), pfad).toBe('nosniff')
+      expect(header(block, 'Referrer-Policy'), pfad).toBe('no-referrer')
+      expect(block).toMatch(/^\s*proxy_hide_header X-Content-Type-Options;$/m)
+      expect(block).toMatch(/^\s*proxy_hide_header Referrer-Policy;$/m)
+    },
+  )
 })

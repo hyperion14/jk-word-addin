@@ -8,7 +8,7 @@ import { createAgent } from 'langchain'
 import { logDiagnostic } from '@/utils/diagnostics'
 
 import { MistralChat } from './mistralChat'
-import { OwuiAnmeldeFehler, OwuiSitzungAbgelaufenError, pruefeOwuiAntwort, pruefeOwuiZiel } from './openwebuiAuth'
+import { istGemeldet, pruefeOwuiAntwort, pruefeOwuiZiel } from './openwebuiAuth'
 import {
   AgentOptions,
   AzureOptions,
@@ -259,9 +259,8 @@ async function executeOpenWebUIChatFlow(options: ProviderOptions): Promise<void>
     if (error.name === 'AbortError' || options.abortSignal?.aborted) {
       throw error
     }
-    // Meldung "Sitzung abgelaufen"/"nicht freigegeben" ist schon gezeigt; errorIssue wuerde sie in HomePage ueberschreiben.
-    if (error instanceof OwuiSitzungAbgelaufenError) return
-    if (error instanceof OwuiAnmeldeFehler && error.code === 'freigabe') return
+    // Abgelaufen, keine Berechtigung, URL/Freigabe: Meldung ist schon gezeigt; errorIssue wuerde sie in HomePage ueberschreiben.
+    if (istGemeldet(error)) return
     options.errorIssue.value = true
     logDiagnostic('error', '[OpenWebUI] Chat error', { error, threadId: options.threadId })
   } finally {

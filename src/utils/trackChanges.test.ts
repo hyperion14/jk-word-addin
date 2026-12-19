@@ -9,7 +9,14 @@ vi.mock('@/utils/message', () => ({ message: { warning: warnung } }))
 vi.mock('@/i18n', () => ({ i18n: { global: { t: (schluessel: string) => schluessel } } }))
 vi.mock('@/utils/diagnostics', () => ({ logDiagnostic: diagnose }))
 
-import { mitAenderungsverfolgung, resetHinweisFuerTests, wordSchreiben } from './trackChanges'
+import {
+  mitAenderungsverfolgung,
+  resetHinweisFuerTests,
+  WORD_SCHREIBEN_ZEITGRENZE_MS,
+  wordSchreiben,
+  WordSchreibenBlockiert,
+  WordSchreibZeitueberschreitung,
+} from './trackChanges'
 
 function fakeKontext(startModus = 'Off', { zurueckstellenScheitert = false } = {}) {
   const modi: string[] = []
@@ -158,9 +165,9 @@ describe('wordSchreiben', () => {
   describe('Serialisierung', () => {
     function geteilterLauf() {
       stubOffice(true)
-      const { context, document } = fakeKontext('Off')
-      vi.stubGlobal('Word', { run: (fn: (c: Word.RequestContext) => Promise<unknown>) => fn(context) })
-      return document
+      const { context, document, modi } = fakeKontext('Off')
+      vi.stubGlobal('Word', { run: vi.fn((fn: (c: Word.RequestContext) => Promise<unknown>) => fn(context)) })
+      return Object.assign(document, { _protokoll: modi })
     }
 
     it('startet den zweiten Schreibblock erst nach Ende des ersten, beide mit TrackAll', async () => {
@@ -188,6 +195,167 @@ describe('wordSchreiben', () => {
       expect(ereignisse).toEqual(['A-start', 'A-ende', 'B-start'])
       expect(modi).toEqual(['TrackAll', 'TrackAll'])
       expect(document.changeTrackingMode).toBe('Off')
+    })
+
+    describe('Zeitgrenze', () => {
+      const offene: (() => void)[] = []
+
+      afterEach(async () => {
+        // Haengende Auftraege beenden: der Zustand der Warteschlange gilt modulweit und darf nicht in den naechsten Test wirken.
+        offene.splice(0).forEach(beenden => beenden())
+        await vi.advanceTimersByTimeAsync(10)
+        vi.useRealTimers()
+      })
+
+      const TEXT_ZEIT =
+        'Word write timed out after 60 s. The change may still be applied later: check the document before retrying and do not repeat the same write.'
+      const TEXT_BLOCKIERT = 'A previous Word write is still pending. No change was made; try again later.'
+
+      function fehlerVon(p: Promise<unknown>) {
+        return p.then(
+          () => null,
+          (e: Error) => e,
+        )
+      }
+
+      function haengenderAuftrag(document: { changeTrackingMode: string }) {
+        let beenden: () => void = () => {}
+        const ende = new Promise<void>(resolve => {
+          beenden = resolve
+        })
+        offene.push(beenden)
+        const protokoll: string[] = []
+        const auftrag = wordSchreiben(async () => {
+          protokoll.push(`A schreibt (${document.changeTrackingMode})`)
+          await ende
+        })
+        return { auftrag, beenden, protokoll }
+      }
+
+      it('gibt dem Aufrufer nach 60 s einen Fehler, lehnt den Folgeaufruf danach sofort ab und startet kein zweites Word.run', async () => {
+        vi.useFakeTimers()
+        const document = geteilterLauf()
+        const run = vi.mocked(Word.run as unknown as ReturnType<typeof vi.fn>, true)
+        expect(WORD_SCHREIBEN_ZEITGRENZE_MS).toBe(60_000)
+        const { auftrag } = haengenderAuftrag(document)
+        const fehler = fehlerVon(auftrag)
+        await vi.advanceTimersByTimeAsync(WORD_SCHREIBEN_ZEITGRENZE_MS - 1)
+        expect(await Promise.race([fehler, Promise.resolve('offen')])).toBe('offen')
+        await vi.advanceTimersByTimeAsync(1)
+        const f = await fehler
+        expect(f).toBeInstanceOf(WordSchreibZeitueberschreitung)
+        expect(f?.name).toBe('WordSchreibZeitueberschreitung')
+        expect(f?.message).toBe(TEXT_ZEIT)
+        expect(run).toHaveBeenCalledTimes(1)
+        const b = await fehlerVon(wordSchreiben(async () => 'b'))
+        expect(b).toBeInstanceOf(WordSchreibenBlockiert)
+        expect(b?.name).toBe('WordSchreibenBlockiert')
+        expect(b?.message).toBe(TEXT_BLOCKIERT)
+        expect(run).toHaveBeenCalledTimes(1)
+      })
+
+      it('lehnt einen schon wartenden Auftrag bei der Zeitueberschreitung ab und fuehrt ihn nie aus', async () => {
+        vi.useFakeTimers()
+        const document = geteilterLauf()
+        const { auftrag, beenden } = haengenderAuftrag(document)
+        const fehlerA = fehlerVon(auftrag)
+        let bGelaufen = false
+        const fehlerB = fehlerVon(
+          wordSchreiben(async () => {
+            bGelaufen = true
+          }),
+        )
+        await vi.advanceTimersByTimeAsync(WORD_SCHREIBEN_ZEITGRENZE_MS)
+        expect(await fehlerA).toBeInstanceOf(WordSchreibZeitueberschreitung)
+        expect(await fehlerB).toBeInstanceOf(WordSchreibenBlockiert)
+        beenden()
+        await vi.advanceTimersByTimeAsync(10)
+        await expect(wordSchreiben(async () => 'c')).resolves.toBe('c')
+        expect(bGelaufen).toBe(false)
+      })
+
+      it('nimmt neue Auftraege wieder an, wenn der haengende Auftrag endet', async () => {
+        vi.useFakeTimers()
+        const document = geteilterLauf()
+        const { auftrag, beenden } = haengenderAuftrag(document)
+        const fehlerA = fehlerVon(auftrag)
+        await vi.advanceTimersByTimeAsync(WORD_SCHREIBEN_ZEITGRENZE_MS)
+        expect(await fehlerA).toBeInstanceOf(WordSchreibZeitueberschreitung)
+        await expect(wordSchreiben(async () => 'b')).rejects.toBeInstanceOf(WordSchreibenBlockiert)
+        beenden()
+        await vi.advanceTimersByTimeAsync(10)
+        let waehrend = ''
+        await expect(
+          wordSchreiben(async () => {
+            waehrend = document.changeTrackingMode
+            return 'c'
+          }),
+        ).resolves.toBe('c')
+        expect(waehrend).toBe('TrackAll')
+        expect(document.changeTrackingMode).toBe('Off')
+      })
+
+      it('nimmt auch nach einem spaeter scheiternden haengenden Auftrag wieder Auftraege an', async () => {
+        vi.useFakeTimers()
+        geteilterLauf()
+        let scheitern: () => void = () => {}
+        offene.push(() => scheitern())
+        const fehlerA = fehlerVon(
+          wordSchreiben(
+            () =>
+              new Promise<void>((_, reject) => {
+                scheitern = () => reject(new Error('spaet kaputt'))
+              }),
+          ),
+        )
+        await vi.advanceTimersByTimeAsync(WORD_SCHREIBEN_ZEITGRENZE_MS)
+        expect(await fehlerA).toBeInstanceOf(WordSchreibZeitueberschreitung)
+        scheitern()
+        await vi.advanceTimersByTimeAsync(10)
+        await expect(wordSchreiben(async () => 'c')).resolves.toBe('c')
+      })
+
+      it('verschraenkt die Moduswechsel nie: erst nach dem Ende von A setzt ein neuer Auftrag den Modus', async () => {
+        vi.useFakeTimers()
+        const document = geteilterLauf()
+        const { auftrag, beenden } = haengenderAuftrag(document)
+        const fehlerA = fehlerVon(auftrag)
+        const fehlerB = fehlerVon(wordSchreiben(async () => 'b'))
+        await vi.advanceTimersByTimeAsync(WORD_SCHREIBEN_ZEITGRENZE_MS)
+        await fehlerA
+        await fehlerB
+        await fehlerVon(wordSchreiben(async () => 'b2'))
+        // Bisher hat nur A den Modus gesetzt (TrackAll), sonst niemand.
+        expect(document.changeTrackingMode).toBe('TrackAll')
+        beenden()
+        await vi.advanceTimersByTimeAsync(10)
+        expect(document.changeTrackingMode).toBe('Off')
+        await wordSchreiben(async () => 'c')
+        expect(document.changeTrackingMode).toBe('Off')
+        expect(document._protokoll).toEqual(['TrackAll', 'Off', 'TrackAll', 'Off'])
+      })
+
+      it('raeumt den Timer nach Erfolg und nach Fehler auf', async () => {
+        vi.useFakeTimers()
+        geteilterLauf()
+        await expect(wordSchreiben(async () => 'ok')).resolves.toBe('ok')
+        await expect(
+          wordSchreiben(async () => {
+            throw new Error('kaputt')
+          }),
+        ).rejects.toThrow('kaputt')
+        expect(vi.getTimerCount()).toBe(0)
+      })
+
+      it('zaehlt die Zeit erst ab Start des Auftrags, nicht ab Einreihen', async () => {
+        vi.useFakeTimers()
+        geteilterLauf()
+        const erster = wordSchreiben(() => new Promise<string>(resolve => setTimeout(() => resolve('a'), 40_000)))
+        const zweiter = wordSchreiben(() => new Promise<string>(resolve => setTimeout(() => resolve('b'), 40_000)))
+        await vi.advanceTimersByTimeAsync(80_000)
+        expect(await erster).toBe('a')
+        expect(await zweiter).toBe('b')
+      })
     })
 
     it('laeuft nach einem Fehler weiter und reicht den Fehler an den eigenen Aufrufer', async () => {

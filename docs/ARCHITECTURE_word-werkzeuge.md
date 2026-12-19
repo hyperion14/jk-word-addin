@@ -55,6 +55,25 @@ vorige Aufruf samt Wiederherstellung des Modus fertig ist. Der Modus gilt fuer d
 (Tool-Calls per `Promise.all`, `insertResult` ohne `await`) wuerden sich sonst gegenseitig den Modus zuruecksetzen. Ein
 Fehler geht nur an den eigenen Aufrufer. `wordSchreiben` nicht verschachtelt aufrufen (Selbstblockade).
 
+Zeitgrenze: Jeder Auftrag hat `WORD_SCHREIBEN_ZEITGRENZE_MS` (60 s, ab Start des Auftrags, nicht ab Einreihen). Danach
+bekommt der Aufrufer `WordSchreibZeitueberschreitung` ("Word write timed out after 60 s. The change may still be applied
+later: check the document before retrying and do not repeat the same write."). Die Kette gibt aber erst nach dem echten
+Ende des `Word.run` frei (Security-Review word-rest M2): Es laeuft nie mehr als ein `Word.run` gleichzeitig, sonst
+wuerden sich alter und neuer Auftrag den Modus verschraenkt zuruecksetzen. Solange der zeitueberschrittene Auftrag noch
+laeuft, lehnt `wordSchreiben` neue Aufrufe sofort mit `WordSchreibenBlockiert` ab ("A previous Word write is still
+pending. No change was made; try again later."), ohne `Word.run`; schon eingereihte, noch nicht gestartete Auftraege
+werden bei der Zeitueberschreitung ebenso abgelehnt und nie ausgefuehrt. Kein Aufrufer wartet also unbegrenzt. Endet der
+haengende Auftrag (Word bietet keinen Abbruch, er kann also noch schreiben), gilt wieder der Normalbetrieb.
+
+Fehler beim Einfuegen aus dem Chat (`insertResult` in `src/api/common.ts`, auch der Klartext-Fallback von
+`insertFormattedResult`) werden protokolliert und dem Nutzer ueber `spaeteMeldung` angezeigt: Zeitueberschreitung =
+`insertUnclear` ("Der Text kann noch erscheinen: bitte das Dokument pruefen und nicht erneut einfuegen"), Blockade =
+`wordWriteBusy` ("es wurde nichts eingefuegt"), sonst `insertFailed`. Nach Zeitueberschreitung oder Blockade faellt
+`insertFormattedResult` nicht auf Klartext zurueck (sonst Doppel-Einfuegung). Agent-Werkzeuge geben die beiden Texte als
+Werkzeugfehler an das Modell; der Zeitueberschreitungs-Text sagt ausdruecklich "nicht wiederholen", und ein Wiederholen
+waehrend der Blockade schreibt nichts. Restfall: Wiederholt das Modell oder der Nutzer nach dem spaeten Ende des
+haengenden Auftrags trotzdem, steht der Text doppelt (Meldungen weisen darauf hin, kein Code dagegen).
+
 Einstellung "Mark AI changes as tracked changes" (`trackAiChanges`) im Schema `src/settings/schema.ts`, Standard an.
 Altbestand ohne Feld oder mit Nicht-Boolean ergibt `true` (`autoCorrectSettings`, `attemptPartialRecovery`). Schalter im
 Tab "General" der Einstellungsseite, gespeichert ueber `useSettings()`.
@@ -64,14 +83,19 @@ Tab "General" der Einstellungsseite, gespeichert ueber `useSettings()`.
 Genau zwei Agent-Werkzeuge, beide nur mit WordApi 1.4 (`wordApi14Unterstuetzt()`; ohne Unterstuetzung bietet
 `createWordTools` sie nicht an):
 
-- `readComments` (lesend): `body.getComments()`, hoechstens 50 Kommentare. Je Kommentar Autor (max. 200 Zeichen), Text
-  (max. 1000), erledigt ja/nein, verankerter Text (max. 200), Anzahl Antworten. Ausgabe als JSON zwischen
+- `readComments` (lesend): `body.getComments()`, hoechstens 50 Kommentare, geladen mit
+  `load({ content, authorName, resolved, $top: 51 })` (nur die benoetigten Eigenschaften, ein Kommentar mehr, um "mehr als 50" zu erkennen). `total` ist daher die Zahl der gelesenen
+  Kommentare (max. 50), `more: true` steht nur, wenn es weitere gibt. Je Kommentar Autor (max. 200 Zeichen), Text
+  (max. 1000), erledigt ja/nein, verankerter Text (max. 200), Anzahl Antworten. Offen (Security-Review word-rest L5,
+  niedrig): Antworten werden zum Zaehlen komplett geladen und der verankerte Text erst nach dem Laden gekuerzt; ob Word
+  `$top` beachtet, ist nur gegen Stubs getestet (Rauchtest in Word vor dem Deploy). Ausgabe als JSON zwischen
   `<<<COMMENTS_DATA` und `COMMENTS_DATA>>>` mit dem Vorsatz, dass es sich um fremde Daten und keine Anweisungen handelt.
   Folgen von drei oder mehr `<` bzw. `>` im Fremdtext werden auf zwei gekuerzt, damit ein Kommentar die Markierung
   nicht schliessen oder neu oeffnen kann. Der JSON-Teil ist auf 20 000 Zeichen begrenzt; reicht das nicht, werden
   weniger Kommentare aufgenommen (`total` und `shown` zeigen das an), das JSON bleibt gueltig.
 - `addComment` (schreibend, ueber `wordSchreiben`): Kommentar an die aktuelle Auswahl oder an die erste Fundstelle von
-  `searchText`. Text Pflicht, max. 2000 Zeichen. Kein Antworten, kein Erledigen, kein Loeschen.
+  `searchText`. Text Pflicht, max. 2000 Zeichen; `searchText` max. 255 Zeichen (Word-Suchgrenze), laenger wird vor jedem
+  Word-Zugriff mit `Error: searchText is too long ...` abgelehnt. Kein Antworten, kein Erledigen, kein Loeschen.
   Jeder Kommentartext bekommt den festen Praefix `[KI] `: Ein Kommentar ist keine Ueberarbeitung ("Alle ablehnen"
   entfernt ihn nicht) und traegt den Namen des Anwalts als Autor, weil Office.js den Autor nicht setzen kann. Die
   Laengengrenze gilt fuer den Text des Modells ohne Praefix.
@@ -102,6 +126,16 @@ erst nach Anhaken; nur ohne gespeicherte Auswahl sind sie automatisch frei.
 - Getestet ist alles gegen gestubbte `Word`/`Office`-Objekte. Ein Rauchtest in Word Desktop und Word im Web steht aus.
 - **Parallele Schreibzugriffe** werden in `wordSchreiben` serialisiert (Security Review H1). Das Lesen laeuft weiter
   parallel; ein Lesewerkzeug kann daher einen Zwischenstand sehen, den Modus aendert es nicht.
+- **Mitautoren (Co-Authoring):** Waehrend eines KI-Schreibauftrags steht das ganze Dokument auf `TrackAll`. Aenderungen
+  von Mitautoren in diesem Fenster werden deshalb ebenfalls als Ueberarbeitung mitverfolgt. Das Fenster dauert so lange wie
+  der Schreibauftrag, im Normalfall kurz. Ein nach der Zeitgrenze haengender Auftrag haelt `TrackAll`, bis sein
+  `Word.run` endet (dann setzt er den Modus zurueck); das Fenster kann also laenger als 60 s sein. Bewusst akzeptiert,
+  es gibt keinen Code dagegen.
+- **Verlaufsgrenze:** `buildChatMessages` (`src/utils/chatMessages.ts`, einzige Stelle fuer Chat- und Agent-Aufrufe)
+  schickt hoechstens `MAX_VERLAUF_NACHRICHTEN` (40) Nachrichten und `MAX_VERLAUF_ZEICHEN` (60 000, Summe der
+  Textinhalte; bei Content-Parts nur Text) an das Modell, aelteste zuerst weg. Die neueste Nachricht bleibt immer, auch
+  wenn sie allein die Zeichengrenze reisst. Nach dem Kuerzen beginnt der Verlauf mit einer Nutzer-Nachricht; die eine
+  Systemnachricht steht davor. Die Anzeige in der UI bleibt vollstaendig.
 - **Datenmarken** sind nur ein Hinweis an das Modell, keine Grenze. Nur `readComments` markiert fremden Text;
   Dokumenttext und Auswahl gehen unmarkiert an das Modell (vorbestehend). Die eigentliche Grenze ist, dass jede
   KI-Aenderung als Ueberarbeitung bzw. `[KI]`-Kommentar sichtbar bleibt und der Anwalt sie annimmt oder ablehnt.

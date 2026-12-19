@@ -21,7 +21,7 @@ interface FakeKommentar {
 
 function stubWord(kommentare: FakeKommentar[], unterstuetzt = true) {
   const eingefuegt: string[] = []
-  const items = kommentare.map(k => ({
+  const alleItems = kommentare.map(k => ({
     content: k.content,
     authorName: k.authorName ?? 'Autor',
     resolved: k.resolved ?? false,
@@ -31,12 +31,22 @@ function stubWord(kommentare: FakeKommentar[], unterstuetzt = true) {
       items: Array.from({ length: k.replies ?? 0 }, () => ({})),
     },
   }))
+  // Wie Word: load mit $top begrenzt die geladenen Eintraege; ohne $top kommen alle.
+  const items: typeof alleItems = []
+  const ladeaufrufe: unknown[] = []
   const treffer = { insertComment: (t: string) => eingefuegt.push(`fund:${t}`) }
   const suchen: string[] = []
   const context = {
     document: {
       body: {
-        getComments: () => ({ items, load: () => {} }),
+        getComments: () => ({
+          items,
+          load: (optionen: unknown) => {
+            ladeaufrufe.push(optionen)
+            const top = (optionen as { $top?: number } | undefined)?.$top
+            items.splice(0, items.length, ...alleItems.slice(0, top ?? alleItems.length))
+          },
+        }),
         search: (text: string, optionen: { matchCase: boolean }) => {
           suchen.push(`${text}|${optionen.matchCase}`)
           return {
@@ -52,9 +62,10 @@ function stubWord(kommentare: FakeKommentar[], unterstuetzt = true) {
     load: () => {},
     sync: async () => {},
   }
-  vi.stubGlobal('Word', { run: (fn: (c: typeof context) => Promise<unknown>) => fn(context) })
+  const wortRun = vi.fn((fn: (c: typeof context) => Promise<unknown>) => fn(context))
+  vi.stubGlobal('Word', { run: wortRun })
   vi.stubGlobal('Office', { context: { requirements: { isSetSupported: () => unterstuetzt } } })
-  return { eingefuegt, suchen }
+  return { eingefuegt, suchen, ladeaufrufe, wortRun }
 }
 
 function daten(ausgabe: string) {
@@ -75,12 +86,35 @@ describe('readComments', () => {
     })
   })
 
-  it('verarbeitet hoechstens 50 von 60 Kommentaren', async () => {
+  it('laedt nur die benoetigten Eigenschaften und hoechstens 51 Kommentare', async () => {
+    const { ladeaufrufe } = stubWord([{ content: 'a' }])
+    await commentTools.readComments.execute({})
+    expect(ladeaufrufe).toEqual([{ content: true, authorName: true, resolved: true, $top: 51 }])
+  })
+
+  it('gibt bei 3 Kommentaren total 3 ohne more aus', async () => {
+    stubWord(Array.from({ length: 3 }, (_, i) => ({ content: `K${i}` })))
+    const d = daten(await commentTools.readComments.execute({}))
+    expect(d.total).toBe(3)
+    expect(d.shown).toBe(3)
+    expect(d.more).toBeUndefined()
+  })
+
+  it('gibt bei genau 50 Kommentaren kein more aus', async () => {
+    stubWord(Array.from({ length: 50 }, (_, i) => ({ content: `K${i}` })))
+    const d = daten(await commentTools.readComments.execute({}))
+    expect(d.total).toBe(50)
+    expect(d.more).toBeUndefined()
+  })
+
+  it('gibt bei mehr als 50 Kommentaren 50 aus und more: true', async () => {
     stubWord(Array.from({ length: 60 }, (_, i) => ({ content: `K${i}` })))
     const d = daten(await commentTools.readComments.execute({}))
-    expect(d.total).toBe(60)
+    expect(d.total).toBe(50)
     expect(d.shown).toBe(50)
+    expect(d.more).toBe(true)
     expect(d.comments).toHaveLength(50)
+    expect(d.comments[49].text).toBe('K49')
   })
 
   it('kuerzt verankerten Text auf 200 und Kommentartext auf 1000 Zeichen', async () => {
@@ -149,6 +183,21 @@ describe('addComment', () => {
     expect(await commentTools.addComment.execute({ text: '   ' })).toMatch(/^Error/)
     expect(await commentTools.addComment.execute({})).toMatch(/^Error/)
     expect(eingefuegt).toEqual([])
+  })
+
+  it('lehnt searchText ueber 255 Zeichen vor jedem Word-Zugriff ab', async () => {
+    const { eingefuegt, suchen, wortRun } = stubWord([])
+    const antwort = await commentTools.addComment.execute({ text: 'Hinweis', searchText: 'a'.repeat(256) })
+    expect(antwort).toBe('Error: searchText is too long (max. 255 characters, Word search limit)')
+    expect(wortRun).not.toHaveBeenCalled()
+    expect(suchen).toEqual([])
+    expect(eingefuegt).toEqual([])
+  })
+
+  it('akzeptiert searchText mit genau 255 Zeichen', async () => {
+    const { suchen } = stubWord([])
+    await commentTools.addComment.execute({ text: 'Hinweis', searchText: 'a'.repeat(255) })
+    expect(suchen).toHaveLength(1)
   })
 
   it('fuegt bei Text ueber 2000 Zeichen nichts ein', async () => {

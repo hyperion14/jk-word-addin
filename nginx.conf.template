@@ -33,6 +33,23 @@ server {
         proxy_hide_header Set-Cookie;
         proxy_set_header Cookie "";
 
+        # OWUI >= 0.14.2 gibt bei Browser-Anfragen (is_browser_request: einer dieser Header, x-webui-client: browser
+        # oder Session-Cookie) kein Token im signin-Body. Der Proxy tritt darum als API-Client auf und leert sie.
+        # Cookies sind gestrippt, das Add-in nutzt nur Bearer: ein Angriff per Cookie (CSRF) entfaellt.
+        proxy_set_header Origin "";
+        proxy_set_header Referer "";
+        proxy_set_header Sec-Fetch-Site "";
+        proxy_set_header Sec-Fetch-Mode "";
+        proxy_set_header Sec-Fetch-Dest "";
+        proxy_set_header Sec-Fetch-User "";
+
+        # add_header in einer location ersetzt die geerbten Header: hier erneut setzen; die Upstream-Header
+        # ausblenden, damit keine Doppel-Header entstehen.
+        proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header Referrer-Policy;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "no-referrer" always;
+
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -61,6 +78,20 @@ server {
         proxy_hide_header Set-Cookie;
         proxy_set_header Cookie "";
 
+        # Browser-Header leeren: Begruendung bei /jachat-api/
+        proxy_set_header Origin "";
+        proxy_set_header Referer "";
+        proxy_set_header Sec-Fetch-Site "";
+        proxy_set_header Sec-Fetch-Mode "";
+        proxy_set_header Sec-Fetch-Dest "";
+        proxy_set_header Sec-Fetch-User "";
+
+        # Sicherheits-Header: Begruendung bei /jachat-api/
+        proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header Referrer-Policy;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "no-referrer" always;
+
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -88,6 +119,20 @@ server {
         # Das Add-in arbeitet nur mit Bearer: keine OWUI-Cookies ueber den Proxy (Review M2)
         proxy_hide_header Set-Cookie;
         proxy_set_header Cookie "";
+
+        # Browser-Header leeren: Begruendung bei /jachat-api/
+        proxy_set_header Origin "";
+        proxy_set_header Referer "";
+        proxy_set_header Sec-Fetch-Site "";
+        proxy_set_header Sec-Fetch-Mode "";
+        proxy_set_header Sec-Fetch-Dest "";
+        proxy_set_header Sec-Fetch-User "";
+
+        # Sicherheits-Header: Begruendung bei /jachat-api/
+        proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header Referrer-Policy;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "no-referrer" always;
 
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;

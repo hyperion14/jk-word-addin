@@ -179,7 +179,7 @@ import { buildInPrompt, getBuiltInPrompt } from '@/utils/constant'
 import { logDiagnostic } from '@/utils/diagnostics'
 import { localStorageKey } from '@/utils/enum'
 import { message as messageUtil } from '@/utils/message'
-import useSettingForm from '@/utils/settingForm'
+import useSettingForm, { leseSettingForm } from '@/utils/settingForm'
 import { settingPreset } from '@/utils/settingPreset'
 
 const router = useRouter()
@@ -823,7 +823,7 @@ async function initData() {
 // Mit keep-alive (App.vue) wird die Seite nicht neu gebaut: Einstellungen und Prompts bei jeder Aktivierung
 // frisch laden, wie frueher beim Neu-Mount. Der Chatverlauf bleibt erhalten.
 function reloadSettings() {
-  settingForm.value = useSettingForm().value
+  settingForm.value = leseSettingForm()
   selectedProvider.value = settingForm.value.api
   modelOptionsRevision.value++
   loadSavedPrompts()

@@ -1,6 +1,6 @@
 # ARCHITECTURE: Anmeldung am Open WebUI
 
-IST-Stand nach Paket word-login Lauf B (Branch `word-login`, 19.12.2026, nach Security-Review und Fixes). Herleitung
+IST-Stand nach Paket word-rest (Branch `word-rest`, 19.12.2026; baut auf word-login Lauf B auf). Herleitung
 und Commits: `docs/word-login/plan.md`, Review: `docs/word-login/security-review.md`. Sicherheitsgrenzen allgemein: `docs/ARCHITECTURE_sicherheit.md`.
 
 ## Ueberblick
@@ -12,11 +12,11 @@ Kein OAuth/SSO, kein Office-Dialog, kein Cookie-Login.
 
 | Datei | Aufgabe |
 |---|---|
-| `src/api/openwebuiAuth.ts` | URL-Pruefung, `anmelden`, `abmelden`, Ziel-Pruefung `pruefeOwuiZiel` und `bindungPruefen`, `pruefeOwuiAntwort` (401/403), Zaehler `owuiSitzungZaehler`, Composable `useOwuiAnmeldung` |
-| `src/components/OpenWebUILogin.vue` | Maske (E-Mail, Passwort, Anmelden / "Angemeldet als ...", Abmelden), Bereich "Erweitert" als Slot; meldet bei URL-Wechsel still ab |
+| `src/api/openwebuiAuth.ts` | URL-Pruefung, `anmelden`, `abmelden`, Ziel-Pruefung `pruefeOwuiZiel` und `bindungPruefen`, `pruefeOwuiAntwort` (401 = abgelaufen, 403 = keine Berechtigung), `istGemeldet`, Zaehler `owuiSitzungZaehler`, Composable `useOwuiAnmeldung` |
+| `src/components/OpenWebUILogin.vue` | Maske (E-Mail, Passwort, Anmelden / "Angemeldet als ...", Abmelden; bei von Hand eingetragenem Token "Zugang manuell eingetragen" mit Knopf "Entfernen"), Bereich "Erweitert" als Slot; Prop `token` = Token-Feld der Seite; meldet bei URL-Wechsel still ab |
 | `src/pages/SettingsPage.vue` | bindet die Maske ein, manuelles Token-Feld im Slot "Erweitert"; Plugin-URL und Base URL nur Anzeige |
 | `src/composables/useOpenWebUIInstance.ts` | `DOMAIN_PROXY_MAP`, `resolveBaseURL` (Proxy oder Direkt) |
-| `nginx.conf.template`, `docker/15-csp-connect-src.envsh`, `Dockerfile` | CSP, beim Container-Start per `CSP_CONNECT_SRC_EXTRA` erweiterbar; dieselbe Variable ergibt die Positivliste `/owui-direkt.json`; Proxy-Locations ohne OWUI-Cookies |
+| `nginx.conf.template`, `docker/15-csp-connect-src.envsh`, `Dockerfile` | CSP, beim Container-Start per `CSP_CONNECT_SRC_EXTRA` erweiterbar; dieselbe Variable ergibt die Positivliste `/owui-direkt.json`; Proxy-Locations ohne OWUI-Cookies und ohne Browser-Header Richtung OWUI |
 
 ## Ablauf
 
@@ -29,19 +29,28 @@ Kein OAuth/SSO, kein Office-Dialog, kein Cookie-Login.
    - 2xx mit `token`: Token, Anzeige und Anmelde-Basis speichern, Passwort-Feld leeren, "Angemeldet als <Name>
      (<E-Mail>)".
    - 400/401/403: "Anmeldung fehlgeschlagen", nichts gespeichert.
-   - 2xx ohne Token (`{next_step}` bei Zwei-Faktor/Freigabe, oder OWUI >= 0.14.2, siehe unten): Hinweis, einen
-     API-Key unter "Erweitert" einzutragen (Code `keinToken`).
+   - 429 (Rate-Limit von OWUI): Code `zuViele`, "Zu viele Versuche, bitte warten."
+   - 2xx ohne Token (`{next_step}` bei Zwei-Faktor/Freigabe, oder OWUI >= 0.14.2 bei Browser-Anfragen, siehe unten):
+     Hinweis, in Open WebUI einen API-Key zu erzeugen und unter "Erweitert" einzutragen (Code `keinToken`, i18n
+     `owuiNoToken`).
    - sonstiger Status oder unlesbare Antwort: Serverfehler.
    - fetch wirft (TypeError: Netz, CSP-Block, CORS): URL ausserhalb der Map -> "Instanz nicht erreichbar oder nicht
      freigegeben (CSP/CORS)" mit Verweis auf `INSTALLATIONSANLEITUNG.md`; URL in der Map -> allgemeiner Netzfehler.
-4. Abmelden loescht Token, Anzeige und Anmelde-Basis lokal. Das JWT selbst bleibt auf OWUI-Seite bis zu seinem Ablauf gueltig
+4. Abmelden loescht Token, Anzeige und Anmelde-Basis lokal, dazu die Altkopien des Tokens (`openwebuiJWTToken` und
+   `jwtToken` im v2-Settings-Objekt `oi-mistral-settings-v2`, ueber `SettingsStorage.clearJwtToken`). Das JWT selbst bleibt auf OWUI-Seite bis zu seinem Ablauf gueltig
    (`JWT_EXPIRES_IN` der Instanz); es gibt keinen Abmelde-Aufruf an OWUI.
 
 ## Token-Speicher
 
 - Token: localStorage-Schluessel `openwebuiAPIKey`, dasselbe Feld wie ein von Hand eingetragener Key/JWT
   (`settingForm.openwebuiAPIKey`). Kein zweites Feld. `settings.openwebui.jwtToken` im Schema `src/settings/` ist nur
-  ein Migrationsspiegel und wird von keiner Aufrufstelle gelesen.
+  ein Migrationsrest und wird von keiner Aufrufstelle gelesen. `SettingsStorage.save` schreibt es seit word-rest (M1)
+  immer als `''`: sonst schrieb das In-Memory-Singleton aus `useSettings` ein altes Token nach dem Abmelden bei der
+  naechsten Einstellungsaenderung zurueck. Abmelden leert zusaetzlich bestehende Objekte (`clearJwtToken`) und den
+  Altschluessel `openwebuiJWTToken`.
+- Von Hand eingetragenes Token (ohne Anzeige): die Maske zeigt "Zugang manuell eingetragen" und "Entfernen"
+  (= Abmelden); das E-Mail/Passwort-Formular bleibt darunter sichtbar, die Anmeldung ersetzt das Token. Die Maske
+  erfaehrt Eintippen und Loeschen ueber die Prop `token` (`settingForm.openwebuiAPIKey` der Einstellungsseite).
 - Anzeige: localStorage-Schluessel `openwebuiLoginUser` (Name und E-Mail aus der signin-Antwort). Wird das Token von
   Hand geaendert, entfallen Anzeige und Anmelde-Basis.
 - Anmelde-Basis: localStorage-Schluessel `openwebuiLoginBase`, die aufgeloeste Basis, an die der signin ging. Das
@@ -53,8 +62,9 @@ Kein OAuth/SSO, kein Office-Dialog, kein Cookie-Login.
   nie in localStorage, nie in Logs. Fehlerpfade loggen weder Request-Body noch Fehlerobjekt des signin-Aufrufs.
   Nach Erfolg wird das Feld geleert. Kein automatischer Neuversuch mit Passwort.
 - Seiten halten eigene `settingForm`-Kopien (HomePage liegt unter keep-alive). Anmelden, Abmelden und abgelaufene
-  Sitzung zaehlen `owuiSitzungZaehler` hoch; `useSettingForm` (`src/utils/settingForm.ts`) liest dann fuer jede Kopie
-  das Token neu aus localStorage. Schluessel nur ueber `localStorageKey` (`src/utils/enum.ts`).
+  Sitzung zaehlen `owuiSitzungZaehler` hoch; `useSettingForm` (`src/utils/settingForm.ts`, nur im setup, ein `watch`
+  je Seite) liest dann fuer jede Kopie das Token neu aus localStorage. Zum Neuladen (HomePage bei jeder Aktivierung)
+  gibt es `leseSettingForm()` ohne Effekte. Schluessel nur ueber `localStorageKey` (`src/utils/enum.ts`).
 - Zum Risiko localStorage (XSS auf dem Add-in-Ursprung) siehe `ARCHITECTURE_sicherheit.md`, "Schluessel-Speicherung".
 
 ## Ziel-Pruefung vor jedem Aufruf
@@ -62,18 +72,28 @@ Kein OAuth/SSO, kein Office-Dialog, kein Cookie-Login.
 `pruefeOwuiZiel(baseURL)` steht an allen fuenf OWUI-Aufrufstellen vor dem fetch (Review H1):
 
 - Die Basis muss `https://` sein, `http://` nur fuer `localhost`/`127.0.0.1` (dieselbe Regel wie `pruefeOwuiURL`).
-  Sonst kein Aufruf, das Token bleibt.
+  Sonst kein Aufruf, das Token bleibt; `pruefeOwuiZiel` meldet es selbst einmal (`owuiUrlNotAllowed`, z. B. bei
+  einem bestehenden Nutzer mit `http://`-LAN-URL). Der Fehler gilt als schon gemeldet (`istGemeldet`).
 - Ist eine Anmelde-Basis gespeichert und weicht die Basis ab: kein Aufruf, abmelden, einmal "Sitzung abgelaufen, bitte
   neu anmelden" (wie bei 401), `OwuiSitzungAbgelaufenError`.
 
-## Abgelaufene Sitzung (401/403)
+## Abgelaufene Sitzung (401) und fehlende Berechtigung (403)
 
 `pruefeOwuiAntwort(response)` steht an allen OWUI-Aufrufstellen mit Token: Modelle (`fetchOpenWebUIModels`), Chat
 (`executeOpenWebUIChatFlow` in `src/api/union.ts`), Wissen (`fetchKnowledgeBases`, `fetchKnowledgeFiles`,
-`queryKnowledge`). Bei 401 oder 403: Token und Anzeige loeschen, einmal "Sitzung abgelaufen, bitte neu anmelden"
-melden (`spaeteMeldung`, `src/utils/spaeteMeldung.ts`), `OwuiSitzungAbgelaufenError` werfen. Im Chat setzt dieser Fehler `errorIssue` nicht, damit HomePage die
-Meldung nicht mit "Etwas ist schiefgelaufen" ueberschreibt. Andere Status (z. B. 500) verwerfen das Token nicht.
-Auch ein manuell eingetragener API-Key wird bei 401/403 verworfen (Auftrag: Token verwerfen, ohne Unterschied).
+`queryKnowledge`).
+
+- **401:** Token und Anzeige loeschen, einmal "Sitzung abgelaufen, bitte neu anmelden" melden (`spaeteMeldung`,
+  `src/utils/spaeteMeldung.ts`), `OwuiSitzungAbgelaufenError` werfen (intern englisch: "OWUI session expired").
+- **403:** OWUI meldet damit fehlende Rechte, nicht eine ungueltige Anmeldung (Rolle ausstehend, Ressource ohne Zugriff,
+  Einschraenkung fuer API-Keys). Das Token bleibt, auch ein manuell eingetragener `sk-`-Key. Einmal "Keine
+  Berechtigung fuer diese Aktion in Open WebUI." melden (`owuiForbidden`), `OwuiKeineBerechtigungError` werfen.
+- Beide Fehler und die URL/Freigabe-Fehler aus `pruefeOwuiZiel` (`OwuiZielAbgelehntError`) erben von
+  `OwuiGemeldetError` und gelten damit als schon gemeldet: `istGemeldet(error)` ist die eine Pruefung, die
+  Aufrufstellen nutzen. `anmelden` wirft weiter `OwuiAnmeldeFehler` (Code fuer die Maske). Im Chat setzt ein gemeldeter Fehler `errorIssue` nicht (HomePage
+  wuerde die Meldung sonst mit "Etwas ist schiefgelaufen" ueberschreiben); die Einstellungsseite zeigt dann keinen
+  `modelsFetchError` zusaetzlich.
+- Andere Status (z. B. 500) verwerfen das Token nicht.
 
 ## OWUI-Version (wichtig vor jedem OWUI-Update)
 
@@ -86,13 +106,25 @@ Geprueft am Quellcode der Images (19.12.2026):
   Bearer, eine Cookie-Sitzung auf dem Add-in-Ursprung wuerde "Abmelden" ueberleben und an die anderen Proxy-Pfade
   mitgehen. In Variante 2 setzt der Browser fremde Cookies nur fuer die OWUI-Domain; Anfragen des Add-ins senden sie
   ohne `credentials` nicht mit.
-- **v0.14.2 und v0.14.3:** Erkennt OWUI eine Browser-Anfrage (`Sec-Fetch-*`, `Origin`, `Referer`; diese Header
-  setzt der Browser selbst, das Add-in kann sie nicht weglassen), gibt es **kein Token im Body** aus, nur Cookies
-  (`utils/auth.py`, `create_session_response`). Die Anmeldung meldet dann `keinToken`; nur API-Keys gehen weiter.
-  Vor einem OWUI-Update ueber v0.14.0 hinaus muss die Anmeldung neu geloest werden (z. B. in Variante 1 im Proxy die
-  Browser-Header fuer den signin-Pfad entfernen, dann gilt die Anfrage als API-Client mit Bearer-Sitzung
-  `ENABLE_BEARER_SESSIONS`, nicht erneuerbar, hoechstens `ACCESS_TOKEN_MAX_AGE`). Variante 2 (cross-origin) hat dann
-  keinen Weg ueber das Passwort.
+- **ab v0.14.2 (geprueft an v0.14.3):** `create_session_response` (`utils/auth.py`) nimmt das Token nur dann in den
+  Body auf, wenn die Anfrage **keine** Browser-Anfrage ist; sonst setzt es nur Cookies. `is_browser_request`
+  (`utils/sessions.py`) ist wahr, wenn einer der Header `Sec-Fetch-Site`, `Sec-Fetch-Mode`, `Origin` oder `Referer`
+  vorhanden ist, oder `X-WebUI-Client: browser` gesetzt ist, oder ein Session-Cookie mitkommt. Ein Bearer-JWT und
+  `sk-`-Keys bleiben fuer Aufrufe weiter gueltig (`get_current_user`). Browser setzen diese Header selbst, das Add-in
+  kann sie nicht weglassen.
+  - **Loesung Variante 1 (Proxy):** `nginx.conf.template` leert in allen drei OWUI-Locations Richtung OWUI `Origin`,
+    `Referer`, `Sec-Fetch-Site`, `Sec-Fetch-Mode`, `Sec-Fetch-Dest` und `Sec-Fetch-User` (`proxy_set_header X "";`).
+    Cookies sind schon gestrippt (`Cookie ""`, `Set-Cookie` ausgeblendet). Damit ist der Proxy fuer OWUI ein
+    API-Client, und signin liefert `token`. Das Add-in nutzt nur Bearer und keine Cookies, darum entfaellt CSRF; die
+    OWUI-Schutzregel gegen Browser-Token wird nur fuer diesen Proxy ausgehebelt. Test: `src/nginx.test.ts` (Konfiguration
+    geprueft, `nginx -t` im Image gruen). Nicht gegen eine laufende OWUI >= 0.14.2 erprobt; das gehoert in den
+    Rauchtest vor dem OWUI-Update.
+  - **Variante 2 (Direkt):** Der Browser sendet die Header selbst; sie lassen sich nicht entfernen. Die Anmeldung
+    meldet `keinToken` mit dem Hinweis, in Open WebUI einen API-Key zu erzeugen und unter "Erweitert" einzutragen. Der
+    API-Key ist der Ausweg; bei v0.14.0 geht die Anmeldung auch direkt. Einschraenkung (Security-Review word-rest L3,
+    offen): Ab v0.14.2 lehnt OWUIs CSRF-Pruefung (`asgi_middleware.py`) einen Browser-POST an `/api/v1/auths/signin`
+    von fremdem Ursprung oft schon mit 403 "Invalid request origin." ab; dann erscheint "Anmeldung fehlgeschlagen"
+    (bzw. CSP/CORS) statt des `keinToken`-Hinweises. Der Ausweg bleibt der API-Key unter "Erweitert".
 - Instanzen mit Zwei-Faktor oder ausstehender Freigabe liefern `{next_step: ...}` statt Token: dort nur API-Key.
 
 ## Varianten
@@ -104,7 +136,7 @@ Proxy und Direkt unterscheiden sich nur durch die Server-Konfiguration, nicht du
 Die Domain der eingegebenen URL steht in `DOMAIN_PROXY_MAP` (z. B. `chat.hekanet.de` -> `/bhk-api`). Alle Aufrufe gehen
 same-origin an `<Plugin-URL><Proxy-Pfad>`, nginx leitet an den OWUI-Container weiter. Die CSP bleibt streng
 (`connect-src 'self' https://api.mistral.ai`), CORS spielt keine Rolle. OWUI-Cookies laufen nicht ueber den Proxy
-(`proxy_hide_header Set-Cookie`, `proxy_set_header Cookie ""`). Eine neue Domain kommt mit dem Deploy als
+(`proxy_hide_header Set-Cookie`, `proxy_set_header Cookie ""`), und die Browser-Header sind geleert (siehe OWUI-Version). Eine neue Domain kommt mit dem Deploy als
 Proxy-Location plus Map-Eintrag, nicht in diesem Paket.
 
 ### Variante 2 "Direkt" (fremde Instanzen)
@@ -155,29 +187,43 @@ selbst kontrollierte Hosts freigeben, einzeln und mit Review, nie Platzhalter.
 
 Details in `docs/word-login/security-review.md`.
 
-- N1: Abmelden laesst Alt-Kopien stehen (`openwebuiJWTToken`, `oi-mistral-settings-v2.openwebui.jwtToken` aus
-  Versionen vor April 2026); keine Aufrufstelle liest sie.
-- N2: Ein verspaetetes 401/403 verwirft das aktuelle Token, auch wenn die Anfrage mit einem aelteren lief.
-- N3: Rechte-Fehler (OWUI 401/403 z. B. bei Wissensbasis ohne Zugriff) gelten als abgelaufene Sitzung (Auftrag).
-- N4: `resolveBaseURL` liest die Map ohne `Object.hasOwn` (fail-closed, nur uneinheitlich).
-- N5: Der Umweg fuer OWUI >= 0.14.2 (Browser-Header im Proxy entfernen) muesste auch `X-WebUI-Client` und `Cookie`
-  beachten und hebelt eine bewusste OWUI-Schutzregel aus; eigene Security-Entscheidung, falls je noetig.
-- N6: `useSettingForm` haengt bei jedem Seitenwechsel einen weiteren Watcher an (kleines Speicherleck).
+- N1: erledigt (word-rest): Abmelden entfernt `openwebuiJWTToken` und leert `jwtToken` im v2-Settings-Objekt.
+- N2: Ein verspaetetes 401 verwirft das aktuelle Token, auch wenn die Anfrage mit einem aelteren lief.
+- N3: erledigt (word-rest): 403 verwirft das Token nicht mehr, sondern meldet "keine Berechtigung".
+- N4: erledigt (word-rest): `resolveBaseURL` und `istProxyURL` nutzen `proxyPfad` (nur eigene Schluessel,
+  `Object.prototype.hasOwnProperty.call`); kein `Object.hasOwn` mehr.
+- N5: erledigt (word-rest): Der Proxy leert die Browser-Header (siehe OWUI-Version). `X-WebUI-Client` setzt der Browser
+  nicht selbst; `Cookie` ist ohnehin geleert.
+- N6: erledigt (word-rest): `leseSettingForm()` statt `useSettingForm()` beim Neuladen, ein `watch` je Seite.
+- Weitere erledigte Review-Funde (word-rest): `OwuiAnmeldeFehler('url')` zeigt `owuiUrlNotAllowed`; Modelle-Fehlertext
+  ohne Doppelmeldung und ohne hartes Deutsch; 429 hat eigene Meldung; Enter mit leeren Feldern sendet nichts; manuelles
+  Token hat Hinweis und "Entfernen"; Eintrag `wordai.hekanet.de` aus `DOMAIN_PROXY_MAP` entfernt; Dockerfile entfernt
+  die Stock-Konfiguration; Komponententests fuer die Maske.
 - Abmelden ruft OWUI nicht auf (`/api/v1/auths/signout`); das JWT bleibt bis `JWT_EXPIRES_IN` gueltig.
+- Security-Review word-rest (`docs/word-rest/security-review.md`): M1 erledigt (jwtToken wird nie mehr gespeichert).
+  Offen, niedrig: L1 Altschluessel `word-gpt-plus-settings-v2` (nicht migriert) behaelt beim Abmelden ein altes
+  `jwtToken`; L2 der eigene Ursprung gilt fuer jeden Pfad als freigegeben (nur relevant, wenn ein Edge-vhost `/api/`
+  direkt an OWUI gibt); L3 Direkt ab 0.14.2 zeigt "Anmeldung fehlgeschlagen" statt `keinToken`; L4 bei manuellem
+  Token loest jeder Tastendruck in der URL einen Abruf mit Toast aus (nicht entprellt).
 - Variante 2 ist seit word-login-fix ueber die Positivliste gesperrt; die erzwungene CSP (SR-3) steht noch aus.
 
 ## Tests
 
 - `src/api/openwebuiAuth.test.ts`: signin mit gestubbtem fetch (Proxy- und Direkt-URL, Body, Header), Speichern von
   Token und Anzeige, Passwort in keinem localStorage-Wert und keiner Konsolen-Ausgabe (Erfolg und Fehlerpfade),
-  URL-Pruefung, Fehlercodes (abgelehnt, keinToken, CSP/CORS, Netz, Server), Abmelden, 401/403 an jeder Aufrufstelle (genau eine
-  Meldung, kein Neuversuch, 500 verwirft nicht), `sk-`-Key im Chat unveraendert. Seit Lauf B: signin immer an
+  URL-Pruefung, Fehlercodes (abgelehnt, zuViele, keinToken, CSP/CORS, Netz, Server), Abmelden (auch Altkopien), 401 und
+  403 an jeder Aufrufstelle (genau eine Meldung, 403 behaelt das Token, kein Neuversuch, 500 verwirft nicht),
+  `istGemeldet`, ungueltige URL im Chat und bei Modellen, `sk-`-Key im Chat unveraendert. Seit Lauf B: signin immer an
   `<window.location.origin><Proxy-Pfad>`, Anmelde-Basis speichern/verwerfen, andere Basis oder `http://`-Fremdbasis
   an jeder Aufrufstelle -> kein fetch, `bindungPruefen`.
 - `src/api/owuiDirekt.test.ts` (word-login-fix): Userinfo-URL abgelehnt, Direkt-Ziel ausserhalb der Positivliste ->
   kein fetch an das Ziel (signin und jede Aufrufstelle, Meldung, Chat ohne `errorIssue`), innerhalb -> Aufruf
   (Normalisierung), fehlende/kaputte Liste -> nur Proxy und localhost, Liste einmal geladen.
 - `src/nginx.test.ts`: Standard-CSP unveraendert streng, Erweiterung nur in `connect-src`, abgelehnte Werte,
-  Template ohne weitere envsubst-Variablen, Dockerfile-Zeilen, drei Proxy-Locations ohne Cookies; envsh schreibt
+  Template ohne weitere envsubst-Variablen, Dockerfile-Zeilen (auch `rm -f` der Stock-Konfiguration), drei Proxy-Locations ohne Cookies, mit geleerten Browser-Headern und mit `nosniff`/`no-referrer`; envsh schreibt
   `owui-direkt.json` (leer, zwei Eintraege, kein Einschleusen, nicht schreibbar = Abbruch).
 - `src/i18n/locales.test.ts`: de/en/zh-cn mit gleicher Schluesselmenge und Platzhaltern.
+- `src/components/OpenWebUILogin.client.test.ts` (word-rest): URL-Watch, Enter ohne E-Mail oder Passwort (kein fetch),
+  Abmelden, manuell eingetragenes Token (Hinweis, Entfernen, Eintippen/Loeschen), `verwerfen` aus dem Slot.
+- `src/composables/useOpenWebUIInstance.test.ts`: `proxyPfad` ohne Prototyp-Namen; `src/pages/HomePage.keepAlive.client.test.ts`:
+  keine wachsende Zahl von Effekten bei mehrfacher Aktivierung.

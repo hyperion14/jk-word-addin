@@ -166,7 +166,7 @@
                 <div class="setting-divider" />
 
                 <!-- Anmeldung mit E-Mail und Passwort; das Token-Feld liegt unter "Erweitert" -->
-                <OpenWebUILogin :openwebui-url="settingForm.openwebuiURL">
+                <OpenWebUILogin :openwebui-url="settingForm.openwebuiURL" :token="settingForm.openwebuiAPIKey">
                   <template #advanced="{ verwerfen }">
                     <div class="setting-item">
                       <div class="setting-info">
@@ -528,6 +528,7 @@ import { onBeforeMount, ref, toRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { fetchOpenWebUIModels, loadOpenWebUIModels, saveOpenWebUIModels } from '@/api/openwebui'
+import { istGemeldet } from '@/api/openwebuiAuth'
 import OpenWebUILogin from '@/components/OpenWebUILogin.vue'
 import { useOpenWebUIURLResolver } from '@/composables/useOpenWebUIInstance'
 import { useSettings } from '@/settings/useSettings'
@@ -1029,10 +1030,10 @@ const refreshOpenWebUIModels = async () => {
       }, 5000)
     }
   } catch (error: any) {
-    // More specific error messages for common issues
-    if (error.message.includes('401') || error.message.includes('403')) {
-      modelsFetchError.value = 'Authentication failed. Please check your JWT Token.'
-    } else if (error.message.includes('network') || error.message.includes('Failed to fetch')) {
+    // Abgelaufen, keine Berechtigung, URL/Freigabe: der Nutzer hat die Meldung schon gesehen.
+    if (istGemeldet(error)) return
+    // More specific error messages for common issues (401/403 kommen als gemeldete Fehler, siehe oben)
+    if (error.message.includes('network') || error.message.includes('Failed to fetch')) {
       modelsFetchError.value = 'Network error. Please check your Base URL and ensure the Open WebUI server is running.'
     } else {
       modelsFetchError.value =

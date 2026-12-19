@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ref } from 'vue'
+import { effectScope, nextTick, ref } from 'vue'
+
+import { defaultSettings } from '@/settings/schema'
 
 import { fetchOpenWebUIModels } from './openwebui'
 import { fetchKnowledgeBases, queryKnowledge } from './openwebui-rag'
@@ -8,8 +10,12 @@ import {
   anmelden,
   anzeigeVerwerfen,
   bindungPruefen,
+  istGemeldet,
   istProxyURL,
+  OWUI_FEHLER_SCHLUESSEL,
   OwuiAnmeldeFehler,
+  OwuiKeineBerechtigungError,
+  OwuiSitzungAbgelaufenError,
   owuiSitzungZaehler,
   pruefeOwuiURL,
   useOwuiAnmeldung,
@@ -153,6 +159,15 @@ describe('anmelden', () => {
     passwortNirgends()
   })
 
+  it('Status 429 (Rate-Limit): eigener Code mit eigener Meldung, nichts gespeichert', async () => {
+    stubFetch(async () => antwort(429, { detail: 'zu viele' }))
+    const p = anmelden({ openwebuiURL: 'https://o.example.org', email: 'a@b.de', password: PASSWORT })
+    await expect(p).rejects.toMatchObject({ code: 'zuViele' })
+    expect(OWUI_FEHLER_SCHLUESSEL.zuViele).toBe('owuiTooManyAttempts')
+    expect(speicher.size).toBe(0)
+    passwortNirgends()
+  })
+
   it('Status 500 und unlesbare Antwort: Serverfehler', async () => {
     for (const a of [antwort(500), new Response('kein json', { status: 200 })]) {
       stubFetch(async () => a)
@@ -233,7 +248,76 @@ describe('abmelden', () => {
   })
 })
 
+describe('abmelden: Altkopien des Tokens', () => {
+  it('entfernt openwebuiJWTToken und leert jwtToken im v2-Settings-Objekt, Rest bleibt', () => {
+    speicher.set('openwebuiAPIKey', 'jwt-neu')
+    speicher.set('openwebuiJWTToken', 'jwt-alt')
+    const settings = {
+      ...defaultSettings,
+      openwebui: { ...defaultSettings.openwebui, jwtToken: 'jwt-alt', model: 'm-1' },
+    }
+    speicher.set('oi-mistral-settings-v2', JSON.stringify(settings))
+    abmelden()
+    expect(speicher.has('openwebuiJWTToken')).toBe(false)
+    expect(speicher.has('openwebuiAPIKey')).toBe(false)
+    const danach = JSON.parse(speicher.get('oi-mistral-settings-v2')!)
+    expect(danach.openwebui.jwtToken).toBe('')
+    expect(danach.openwebui.model).toBe('m-1')
+    expect(speicher.get('oi-mistral-settings-v2')).not.toContain('jwt-alt')
+  })
+
+  it('M1: eine spaetere Einstellungsaenderung bei offener Einstellungsseite schreibt das Token nicht zurueck', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.resetModules()
+      const { useSettings } = await import('@/settings/useSettings')
+      const { abmelden: abmeldenNeu } = await import('./openwebuiAuth')
+      speicher.set(
+        'oi-mistral-settings-v2',
+        JSON.stringify({ ...defaultSettings, openwebui: { ...defaultSettings.openwebui, jwtToken: 'alt-jwt' } }),
+      )
+      const scope = effectScope()
+      const einstellungen = scope.run(() => useSettings())!
+      abmeldenNeu()
+      einstellungen.value.trackAiChanges = !einstellungen.value.trackAiChanges
+      await nextTick()
+      vi.advanceTimersByTime(600)
+      const gespeichert = speicher.get('oi-mistral-settings-v2')!
+      expect(gespeichert).not.toContain('alt-jwt')
+      expect(JSON.parse(gespeichert).openwebui.jwtToken).toBe('')
+      scope.stop()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('ohne v2-Settings-Objekt wird keines angelegt', () => {
+    abmelden()
+    expect(speicher.size).toBe(0)
+  })
+})
+
 describe('useOwuiAnmeldung', () => {
+  it.each([
+    ['', PASSWORT],
+    ['   ', PASSWORT],
+    ['a@b.de', ''],
+    ['', ''],
+  ])(
+    'leere E-Mail oder leeres Passwort (%j, %j): sofort zurueck, kein fetch, kein Fehlertext',
+    async (mail, passwort) => {
+      const f = stubFetch(async () => antwort(200, erfolg))
+      const m = useOwuiAnmeldung(ref('https://o.example.org'))
+      m.email.value = mail
+      m.passwort.value = passwort
+      await m.anmelden()
+      expect(f).not.toHaveBeenCalled()
+      expect(m.fehler.value).toBe('')
+      expect(m.laeuft.value).toBe(false)
+      expect(m.passwort.value).toBe(passwort)
+    },
+  )
+
   it('leert das Passwort nach Erfolg und meldet den Fehlerschluessel bei Misserfolg', async () => {
     const m = useOwuiAnmeldung(ref('https://o.example.org'))
     m.email.value = 'a@b.de'
@@ -266,25 +350,25 @@ describe('Sitzung abgelaufen an den Aufrufstellen', () => {
     expect(f).toHaveBeenCalledTimes(1)
   }
 
-  it.each([401, 403])('fetchOpenWebUIModels %i', async status => {
+  it.each([401])('fetchOpenWebUIModels %i', async status => {
     const f = stubFetch(async () => antwort(status))
     await expect(fetchOpenWebUIModels(basis, 'jwt-alt')).rejects.toThrow()
     pruefeAbgelaufen(f)
   })
 
-  it.each([401, 403])('fetchKnowledgeBases %i', async status => {
+  it.each([401])('fetchKnowledgeBases %i', async status => {
     const f = stubFetch(async () => antwort(status))
     await expect(fetchKnowledgeBases(basis, 'jwt-alt')).rejects.toThrow()
     pruefeAbgelaufen(f)
   })
 
-  it.each([401, 403])('queryKnowledge %i', async status => {
+  it.each([401])('queryKnowledge %i', async status => {
     const f = stubFetch(async () => antwort(status))
     await expect(queryKnowledge(basis, 'jwt-alt', 'frage', {})).rejects.toThrow()
     pruefeAbgelaufen(f)
   })
 
-  it.each([401, 403])('Chat %i: eine Meldung, errorIssue bleibt unberuehrt', async status => {
+  it.each([401])('Chat %i: eine Meldung, errorIssue bleibt unberuehrt', async status => {
     const f = stubFetch(async () => antwort(status))
     const errorIssue = ref(false)
     const loading = ref(true)
@@ -329,6 +413,123 @@ describe('Sitzung abgelaufen an den Aufrufstellen', () => {
     } as never)
     expect(f.mock.calls[0][1].headers.Authorization).toBe('Bearer sk-manuell123')
     expect(errorIssue.value).toBe(true)
+  })
+})
+
+describe('403: keine Berechtigung, Token bleibt', () => {
+  const basis = 'https://o.example.org'
+  beforeEach(() => {
+    speicher.set('openwebuiAPIKey', 'sk-manuell')
+    speicher.set('openwebuiLoginUser', 'Erika')
+  })
+
+  function pruefe403(f: ReturnType<typeof stubFetch>) {
+    expect(speicher.get('openwebuiAPIKey')).toBe('sk-manuell')
+    expect(speicher.get('openwebuiLoginUser')).toBe('Erika')
+    expect(meldung.error).toHaveBeenCalledTimes(1)
+    expect(meldung.error).toHaveBeenCalledWith('owuiForbidden')
+    expect(f).toHaveBeenCalledTimes(1)
+  }
+
+  it('fetchOpenWebUIModels: eigener Fehler, gilt als gemeldet', async () => {
+    const f = stubFetch(async () => antwort(403))
+    const fehler = await fetchOpenWebUIModels(basis, 'sk-manuell').catch(e => e)
+    expect(fehler).toBeInstanceOf(OwuiKeineBerechtigungError)
+    expect(fehler).not.toBeInstanceOf(OwuiSitzungAbgelaufenError)
+    expect(istGemeldet(fehler)).toBe(true)
+    pruefe403(f)
+  })
+
+  it('fetchKnowledgeBases', async () => {
+    const f = stubFetch(async () => antwort(403))
+    await expect(fetchKnowledgeBases(basis, 'sk-manuell')).rejects.toBeInstanceOf(OwuiKeineBerechtigungError)
+    pruefe403(f)
+  })
+
+  it('queryKnowledge', async () => {
+    const f = stubFetch(async () => antwort(403))
+    await expect(queryKnowledge(basis, 'sk-manuell', 'frage', {})).rejects.toBeInstanceOf(OwuiKeineBerechtigungError)
+    pruefe403(f)
+  })
+
+  it('Chat: eine Meldung, errorIssue bleibt unberuehrt', async () => {
+    const f = stubFetch(async () => antwort(403))
+    const errorIssue = ref(false)
+    const loading = ref(true)
+    await getChatResponse({
+      provider: 'openwebui',
+      openwebuiBaseURL: basis,
+      openwebuiAPIKey: 'sk-manuell',
+      openwebuiModel: 'm',
+      messages: [],
+      errorIssue,
+      loading,
+      threadId: 't',
+      onStream: () => {},
+    } as never)
+    pruefe403(f)
+    expect(errorIssue.value).toBe(false)
+    expect(loading.value).toBe(false)
+  })
+})
+
+describe('schon gemeldete Fehler (istGemeldet)', () => {
+  it('Sitzung abgelaufen: englische interne Meldung', () => {
+    expect(new OwuiSitzungAbgelaufenError().message).toBe('OWUI session expired')
+  })
+
+  it('url und freigabe aus pruefeOwuiZiel gelten als gemeldet, aus anmelden nicht', async () => {
+    stubFetch(async () => antwort(200, []))
+    const url = await fetchOpenWebUIModels('http://lan.example.org', 't').catch(e => e)
+    expect(url).toMatchObject({ code: 'url' })
+    expect(istGemeldet(url)).toBe(true)
+    expect(meldung.error).toHaveBeenCalledTimes(1)
+    expect(meldung.error).toHaveBeenCalledWith('owuiUrlNotAllowed')
+
+    meldung.error.mockReset()
+    const frei = await fetchOpenWebUIModels('https://nicht-frei.example.org', 't').catch(e => e)
+    expect(frei).toMatchObject({ code: 'freigabe' })
+    expect(istGemeldet(frei)).toBe(true)
+    expect(meldung.error).toHaveBeenCalledTimes(1)
+
+    const ausAnmelden = await anmelden({ openwebuiURL: 'http://x.example.org', email: 'a@b.de', password: 'p' }).catch(
+      e => e,
+    )
+    expect(ausAnmelden).toMatchObject({ code: 'url' })
+    expect(istGemeldet(ausAnmelden)).toBe(false)
+  })
+
+  it('andere Fehler gelten nicht als gemeldet', () => {
+    expect(istGemeldet(new Error('Failed to fetch models: 500'))).toBe(false)
+    expect(istGemeldet(new OwuiAnmeldeFehler('server'))).toBe(false)
+    expect(istGemeldet(undefined)).toBe(false)
+    expect(istGemeldet('text')).toBe(false)
+  })
+})
+
+describe('Chat mit nicht erlaubter URL (bestehender Nutzer mit http-LAN-URL)', () => {
+  it('eine Meldung owuiUrlNotAllowed, kein fetch, errorIssue bleibt false', async () => {
+    speicher.set('openwebuiAPIKey', 'sk-manuell')
+    const f = stubFetch(async () => antwort(200))
+    const errorIssue = ref(false)
+    const loading = ref(true)
+    await getChatResponse({
+      provider: 'openwebui',
+      openwebuiBaseURL: 'http://lan.example.org:3000',
+      openwebuiAPIKey: 'sk-manuell',
+      openwebuiModel: 'm',
+      messages: [],
+      errorIssue,
+      loading,
+      threadId: 't',
+      onStream: () => {},
+    } as never)
+    expect(f).not.toHaveBeenCalled()
+    expect(meldung.error).toHaveBeenCalledTimes(1)
+    expect(meldung.error).toHaveBeenCalledWith('owuiUrlNotAllowed')
+    expect(errorIssue.value).toBe(false)
+    expect(loading.value).toBe(false)
+    expect(speicher.get('openwebuiAPIKey')).toBe('sk-manuell')
   })
 })
 

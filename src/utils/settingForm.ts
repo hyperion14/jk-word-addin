@@ -32,13 +32,20 @@ function initializeSettings(): Record<string, SettingValue> {
   return settings
 }
 
+/** Liest alle Einstellungen frisch aus localStorage (ohne Effekte; auch fuer das Neuladen bei keep-alive). */
+export function leseSettingForm(): SettingForm {
+  return initializeSettings() as SettingForm
+}
+
 /**
- * Returns a reactive ref containing all settings, initialized from localStorage
+ * Returns a reactive ref containing all settings, initialized from localStorage.
+ * Nur im setup aufrufen (legt einen watch an); zum Neuladen leseSettingForm() nutzen.
  */
 function useSettingForm() {
-  const form = ref(initializeSettings()) as Ref<SettingForm>
+  const form = ref(leseSettingForm()) as Ref<SettingForm>
   // Anmelden, Abmelden und abgelaufene Sitzung aendern das Token in localStorage; jede Seite haelt eine eigene Kopie
-  // (HomePage liegt unter keep-alive) und zieht es hier nach.
+  // (HomePage liegt unter keep-alive) und zieht es hier nach. Der Watcher schreibt in form.value, also auch in ein
+  // spaeter per form.value = leseSettingForm() eingesetztes Objekt.
   watch(owuiSitzungZaehler, () => {
     form.value.openwebuiAPIKey = leseOwuiToken()
   })

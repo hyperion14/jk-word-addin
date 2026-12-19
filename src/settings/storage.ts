@@ -1,4 +1,5 @@
 import { getPluginURL, resolveBaseURL } from '@/composables/useOpenWebUIInstance'
+import { localStorageKey } from '@/utils/enum'
 import { filterGeneralToolNames } from '@/utils/generalTools'
 
 import { defaultSettings, LocalLanguage, Settings, SettingsSchema } from './schema'
@@ -39,10 +40,21 @@ export class SettingsStorage {
   static save(settings: Settings): void {
     try {
       const validated = SettingsSchema.parse(settings)
+      // Das JWT wird nie persistiert (einzige Quelle: openwebuiAPIKey); sonst schreibt ein
+      // In-Memory-Altwert es nach dem Abmelden zurueck.
+      validated.openwebui.jwtToken = ''
       localStorage.setItem(STORAGE_KEY, JSON.stringify(validated))
     } catch {
       // validation failed
     }
+  }
+
+  /** Abmelden: jwtToken im gespeicherten v2-Objekt leeren (nur wenn es eines gibt und ein Token darin steht). */
+  static clearJwtToken(): void {
+    if (!localStorage.getItem(STORAGE_KEY)) return
+    const settings = this.load()
+    if (!settings.openwebui.jwtToken) return
+    this.save({ ...settings, openwebui: { ...settings.openwebui, jwtToken: '' } })
   }
 
   static clear(): void {
@@ -244,7 +256,8 @@ export class SettingsStorage {
         openwebui: {
           openwebuiURL,
           pluginURL,
-          jwtToken: localStorage.getItem('openwebuiAPIKey') || localStorage.getItem('openwebuiJWTToken') || '',
+          jwtToken:
+            localStorage.getItem('openwebuiAPIKey') || localStorage.getItem(localStorageKey.openwebuiJWTToken) || '',
           baseURL: resolveBaseURL(openwebuiURL, pluginURL),
           model: localStorage.getItem('openwebuiModel') || '',
           temperature: parseFloat(localStorage.getItem('openwebuiTemperature') || '0.7'),

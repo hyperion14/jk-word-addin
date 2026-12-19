@@ -56,6 +56,8 @@ export const localStorageKey = {
   openwebuiAPIKey: 'openwebuiAPIKey',
   openwebuiLoginUser: 'openwebuiLoginUser',
   openwebuiLoginBase: 'openwebuiLoginBase',
+  /** Altschluessel aus frueheren Versionen (nur Migration und Abmelden). */
+  openwebuiJWTToken: 'openwebuiJWTToken',
   openwebuiModel: 'openwebuiModel',
   openwebuiTemperature: 'openwebuiTemperature',
   openwebuiMaxTokens: 'openwebuiMaxTokens',

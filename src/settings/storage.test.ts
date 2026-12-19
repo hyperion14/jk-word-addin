@@ -81,3 +81,21 @@ describe('SettingsStorage trackAiChanges', () => {
     expect(SettingsStorage.load().trackAiChanges).toBe(true)
   })
 })
+
+describe('SettingsStorage jwtToken wird nie gespeichert', () => {
+  it('save schreibt jwtToken immer als leeren String', () => {
+    SettingsStorage.save({ ...defaultSettings, openwebui: { ...defaultSettings.openwebui, jwtToken: 'geheim-jwt' } })
+    const raw = data.get(KEY)!
+    expect(raw).not.toContain('geheim-jwt')
+    expect(JSON.parse(raw).openwebui.jwtToken).toBe('')
+  })
+
+  it('migrateFromLegacy legt aus Altschluesseln kein Token ab', () => {
+    data.set('openwebuiAPIKey', 'alt-key')
+    data.set('openwebuiJWTToken', 'alt-jwt')
+    const migriert = SettingsStorage.migrateFromLegacy()
+    SettingsStorage.save(migriert)
+    expect(data.get(KEY)).not.toContain('alt-key')
+    expect(data.get(KEY)).not.toContain('alt-jwt')
+  })
+})

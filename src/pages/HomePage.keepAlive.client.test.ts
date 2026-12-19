@@ -144,4 +144,49 @@ describe('HomePage unter keep-alive: Modell-Liste nach Rueckkehr aus den Einstel
 
     app.unmount()
   })
+
+  // Bisher legte reloadSettings (useSettingForm) bei jeder Aktivierung einen neuen watch im Scope der Seite an.
+  it('mehrfaches Aktivieren haelt die Zahl der Effekte; Abmelden leert das Token der aktuellen Kopie', async () => {
+    data.set('api', 'openwebui')
+    data.set('localLanguage', 'en')
+    data.set('openwebuiAPIKey', 'jwt-alt')
+
+    const { default: HomePage } = (await import('@/pages/HomePage.vue')) as { default: Component }
+    const { i18n } = await import('@/i18n')
+    const { abmelden } = await import('@/api/openwebuiAuth')
+
+    const homeSichtbar = ref(true)
+    const Einstellungen = defineComponent({ name: 'SettingsPage', render: () => h('div', 'Einstellungen') })
+    const Wurzel = defineComponent({
+      render: () => h(KeepAlive, { include: 'HomePage' }, [homeSichtbar.value ? h(HomePage) : h(Einstellungen)]),
+    })
+    const wurzel = knoten('root')
+    const app = createApp(Wurzel)
+    app.use(i18n)
+    app.provide(routerKey, { push: () => {} } as never)
+    app.mount(wurzel)
+    await ruhe()
+
+    const instanz = (alle(wurzel, 'div')[0] as unknown as { __vueParentComponent: any }).__vueParentComponent
+    const effekte = () => instanz.scope.effects.length
+    const token = () => instanz.setupState.settingForm.openwebuiAPIKey
+    expect(token()).toBe('jwt-alt')
+    const anfang = effekte()
+
+    for (let i = 0; i < 4; i++) {
+      homeSichtbar.value = false
+      await ruhe()
+      homeSichtbar.value = true
+      await ruhe()
+    }
+    expect(effekte()).toBe(anfang)
+
+    // Nach dem Ruecksprung (neue Kopie) zieht der eine watch das leere Token nach.
+    data.delete('openwebuiAPIKey')
+    abmelden()
+    await ruhe()
+    expect(token()).toBe('')
+
+    app.unmount()
+  })
 })

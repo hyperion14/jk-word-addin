@@ -16,6 +16,9 @@ COPY --from=build-stage /app/dist /usr/share/nginx/html
 # CSP_CONNECT_SRC_EXTRA leer = Variante 1 "Proxy" (CSP streng); Pruefung in 15-csp-connect-src.envsh.
 ENV NGINX_ENVSUBST_FILTER=^CSP_
 ENV CSP_CONNECT_SRC_EXTRA=""
+# Stock-Konfiguration entfernen: wird das Template beim Start nicht gerendert, startet nginx ohne Server-Block
+# statt mit der Standardkonfiguration ohne CSP und Proxy.
+RUN rm -f /etc/nginx/conf.d/default.conf
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --chmod=755 docker/15-csp-connect-src.envsh /docker-entrypoint.d/15-csp-connect-src.envsh
 EXPOSE 80

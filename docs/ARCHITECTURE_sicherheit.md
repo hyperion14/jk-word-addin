@@ -2,6 +2,8 @@
 
 IST-Stand nach Paket word-haertung Teil 1 (Branch `word-haertung-1`, 19.12.2026). Herleitung und Commits:
 `docs/word-haertung/plan.md`, Security-Review `docs/word-haertung/security-review.md` (SR-1 bis SR-10, alle niedrig).
+Fortgeschrieben mit Paket word-rest (Branch `word-rest`, 19.12.2026): Security-Review `docs/word-rest/security-review.md`
+(0 hoch, M1/M2 behoben, L1-L6 niedrig offen, siehe unten und `ARCHITECTURE_anmeldung.md`).
 
 ## Bedrohungsbild
 
@@ -96,10 +98,24 @@ danach.
   Lese- und einem Schreibwerkzeug, Einfuegen. Dabei die Konsole auf "[Report Only] Refused to ..." pruefen (die
   Report-Only-Phase laeuft, siehe oben). Ist die Konsole sauber, auf erzwingend umstellen. Faellt der Test rot aus, die CSP gezielt um die eine Quelle
   ergaenzen, nicht pauschal mit `'unsafe-eval'` oder `*`.
-- Die Proxy-Locations (`/bhk-api/`, `/jachat-api/`, `/openwebui-api/`) setzen keine eigenen Sicherheits-Header. OWUI-
-  Antworten kommen dort ohne CSP und ohne `nosniff` auf dem Add-in-Ursprung an (SR-2, niedrig; Kandidat: `nosniff` auf
-  `server`-Ebene, `default-src 'none'; sandbox` je Proxy-Location). Der `/jachat-api/`-Proxy selbst ist eine offene
-  Frage an den Owner.
+- Die Proxy-Locations (`/bhk-api/`, `/jachat-api/`, `/openwebui-api/`) setzen seit word-rest selbst `nosniff` und
+  `no-referrer` (`add_header ... always`). Noetig, weil `add_header` in einer location die geerbten Header ersetzt. Die
+  gleichnamigen Upstream-Header werden per `proxy_hide_header` ausgeblendet (keine Doppel-Header). Eine CSP gibt es dort
+  weiterhin nicht (SR-2 bzw. word-rest L6, offen: `add_header Content-Security-Policy "sandbox; default-src 'none';
+  frame-ancestors 'none'" always;` je Proxy-Location; OWUI-Inhalte laufen sonst auf dem Taskpane-Ursprung, auf dem das
+  Token liegt). Der `/jachat-api/`-Proxy selbst ist eine
+  offene Frage an den Owner.
+- Die Proxy-Locations leeren Richtung OWUI `Origin`, `Referer`, `Sec-Fetch-Site`, `Sec-Fetch-Mode`, `Sec-Fetch-Dest` und
+  `Sec-Fetch-User`. OWUI >= 0.14.2 gibt Browser-Anfragen kein Token im signin-Body; der Proxy tritt als API-Client auf
+  (`docs/ARCHITECTURE_anmeldung.md`). Das ist sicher, weil das Add-in nur Bearer nutzt und Cookies gestrippt sind
+  (`Cookie ""`, `Set-Cookie` ausgeblendet): ohne Cookie-Sitzung entfaellt CSRF. Security-Review word-rest hat das gegen eine Stub-Upstream
+  geprobt (alle sechs Header und `Cookie` kommen leer an, `Authorization` geht durch, bei 200/307/500/502 kein
+  `Set-Cookie`) und am OWUI-Code v0.14.0/0.14.2/0.14.3 geprueft (Herkunftspruefung nur bei Cookie bzw. Browser-Anfragen).
+- `Dockerfile`: `RUN rm -f /etc/nginx/conf.d/default.conf` in der nginx-Stufe. Rendert der Start das Template nicht
+  (z. B. schreibgeschuetztes Dateisystem, anderer Startbefehl), startet nginx ohne Server-Block statt mit der
+  Stock-Konfiguration ohne CSP und Proxy (fail-closed). `src/nginx.test.ts` prueft das Dockerfile. Container-Probe
+  (word-rest, nginx-Stufe des Dockerfiles): `conf.d` im Image leer; normaler Start rendert das Template mit CSP; Start
+  ohne Entrypoint lauscht auf keinem Port; schreibgeschuetztes Dateisystem bricht im envsh mit Exit 1 ab.
 
 ## Schluessel-Speicherung
 

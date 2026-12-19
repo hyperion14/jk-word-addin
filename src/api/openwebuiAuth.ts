@@ -6,7 +6,8 @@
 
 import { type Ref, ref } from 'vue'
 
-import { DOMAIN_PROXY_MAP, extractDomain, getPluginURL, resolveBaseURL } from '@/composables/useOpenWebUIInstance'
+import { getPluginURL, proxyPfad, resolveBaseURL } from '@/composables/useOpenWebUIInstance'
+import { SettingsStorage } from '@/settings/storage'
 import { localStorageKey } from '@/utils/enum'
 import { spaeteMeldung } from '@/utils/spaeteMeldung'
 
@@ -18,7 +19,7 @@ const BASE_KEY = localStorageKey.openwebuiLoginBase
 /** Zaehler, der bei Anmelden, Abmelden und abgelaufener Sitzung hochzaehlt; Seiten beobachten ihn. */
 export const owuiSitzungZaehler = ref(0)
 
-export type OwuiAnmeldeCode = 'url' | 'freigabe' | 'abgelehnt' | 'server' | 'csp' | 'netz' | 'keinToken'
+export type OwuiAnmeldeCode = 'url' | 'freigabe' | 'abgelehnt' | 'server' | 'csp' | 'netz' | 'keinToken' | 'zuViele'
 
 /** i18n-Schluessel je Fehlercode (fuer die Maske). */
 export const OWUI_FEHLER_SCHLUESSEL: Record<OwuiAnmeldeCode, string> = {
@@ -29,6 +30,7 @@ export const OWUI_FEHLER_SCHLUESSEL: Record<OwuiAnmeldeCode, string> = {
   csp: 'owuiNotReachableCsp',
   netz: 'owuiNetworkError',
   keinToken: 'owuiNoToken',
+  zuViele: 'owuiTooManyAttempts',
 }
 
 export class OwuiAnmeldeFehler extends Error {
@@ -38,12 +40,37 @@ export class OwuiAnmeldeFehler extends Error {
   }
 }
 
-export class OwuiSitzungAbgelaufenError extends Error {
+/** Basis fuer Fehler, deren Meldung schon gezeigt wurde: Aufrufstellen zeigen nichts Weiteres. */
+export class OwuiGemeldetError extends Error {}
+
+/** pruefeOwuiZiel: Ziel-URL nicht erlaubt oder nicht freigegeben (Meldung schon gezeigt), kein fetch. */
+export class OwuiZielAbgelehntError extends OwuiGemeldetError {
+  constructor(public readonly code: 'url' | 'freigabe') {
+    super(`OWUI target rejected: ${code}`)
+    this.name = 'OwuiZielAbgelehntError'
+  }
+}
+
+export class OwuiSitzungAbgelaufenError extends OwuiGemeldetError {
   constructor() {
-    super('Sitzung abgelaufen')
+    super('OWUI session expired')
     this.name = 'OwuiSitzungAbgelaufenError'
   }
 }
+
+/** 403: angemeldet, aber ohne Recht fuer diese Aktion. Das Token bleibt gueltig. */
+export class OwuiKeineBerechtigungError extends OwuiGemeldetError {
+  constructor() {
+    super('OWUI forbidden')
+    this.name = 'OwuiKeineBerechtigungError'
+  }
+}
+
+/**
+ * Hat der Nutzer zu diesem Fehler schon eine Meldung gesehen (abgelaufen, keine Berechtigung, URL/Freigabe)?
+ * Dann zeigen Aufrufstellen keine zweite oder generische Meldung.
+ */
+export const istGemeldet = (error: unknown): boolean => error instanceof OwuiGemeldetError
 
 const istLokal = (u: URL) => u.hostname === 'localhost' || u.hostname === '127.0.0.1'
 
@@ -98,7 +125,7 @@ async function istFreigegeben(basis: string): Promise<boolean> {
 }
 
 export function istProxyURL(openwebuiURL: string): boolean {
-  return Object.hasOwn(DOMAIN_PROXY_MAP, extractDomain((openwebuiURL ?? '').trim().replace(/\/$/, '')))
+  return proxyPfad(openwebuiURL) !== undefined
 }
 
 /** Aufgeloeste Basis ohne Slash am Ende; die Plugin-URL ist immer der eigene Ursprung (nie aus dem Formular). */
@@ -109,6 +136,9 @@ export function abmelden(): void {
   localStorage.removeItem(TOKEN_KEY)
   localStorage.removeItem(USER_KEY)
   localStorage.removeItem(BASE_KEY)
+  // Altkopien des Tokens aus frueheren Versionen: Altschluessel und jwtToken im v2-Settings-Objekt.
+  localStorage.removeItem(localStorageKey.openwebuiJWTToken)
+  SettingsStorage.clearJwtToken()
   owuiSitzungZaehler.value++
 }
 
@@ -142,10 +172,15 @@ export function bindungPruefen(openwebuiURL: string): boolean {
  */
 export async function pruefeOwuiZiel(baseURL: string): Promise<void> {
   const basis = (baseURL ?? '').trim().replace(/\/$/, '')
-  pruefeOwuiURL(basis)
+  try {
+    pruefeOwuiURL(basis)
+  } catch {
+    await spaeteMeldung('error', OWUI_FEHLER_SCHLUESSEL.url)
+    throw new OwuiZielAbgelehntError('url')
+  }
   if (!(await istFreigegeben(basis))) {
     await spaeteMeldung('error', OWUI_FEHLER_SCHLUESSEL.freigabe)
-    throw new OwuiAnmeldeFehler('freigabe')
+    throw new OwuiZielAbgelehntError('freigabe')
   }
   const gespeichert = localStorage.getItem(BASE_KEY)
   if (!gespeichert || gespeichert === basis) return
@@ -176,6 +211,7 @@ export async function anmelden(p: {
   }
 
   if ([400, 401, 403].includes(response.status)) throw new OwuiAnmeldeFehler('abgelehnt')
+  if (response.status === 429) throw new OwuiAnmeldeFehler('zuViele')
   if (!response.ok) throw new OwuiAnmeldeFehler('server')
 
   const data: { token?: unknown; name?: unknown; email?: unknown } | null = await response.json().catch(() => null)
@@ -193,14 +229,19 @@ export async function anmelden(p: {
 }
 
 /**
- * Fuer die OWUI-Aufrufstellen: bei 401/403 Sitzung verwerfen, einmal melden und einen erkennbaren Fehler werfen.
- * Kein Neuversuch, kein Passwort.
+ * Fuer die OWUI-Aufrufstellen: 401 = Sitzung abgelaufen (abmelden, einmal melden, erkennbarer Fehler).
+ * 403 = keine Berechtigung fuer diese Aktion: einmal melden, das Token bleibt. Kein Neuversuch, kein Passwort.
  */
 export async function pruefeOwuiAntwort(response: Response): Promise<void> {
-  if (response.status !== 401 && response.status !== 403) return
-  abmelden()
-  await spaeteMeldung('error', 'owuiSessionExpired')
-  throw new OwuiSitzungAbgelaufenError()
+  if (response.status === 401) {
+    abmelden()
+    await spaeteMeldung('error', 'owuiSessionExpired')
+    throw new OwuiSitzungAbgelaufenError()
+  }
+  if (response.status === 403) {
+    await spaeteMeldung('error', 'owuiForbidden')
+    throw new OwuiKeineBerechtigungError()
+  }
 }
 
 /** Zustand der Anmeldemaske; das Passwort bleibt ein lokales ref. */
@@ -211,7 +252,8 @@ export function useOwuiAnmeldung(urlRef: Ref<string>) {
   const laeuft = ref(false)
 
   async function anmeldenKlick() {
-    if (laeuft.value) return
+    // Enter im Feld umgeht den deaktivierten Knopf: ohne E-Mail oder Passwort nichts senden.
+    if (laeuft.value || !email.value.trim() || !passwort.value) return
     laeuft.value = true
     fehler.value = ''
     try {

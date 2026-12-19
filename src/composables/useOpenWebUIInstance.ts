@@ -18,7 +18,15 @@ export const DOMAIN_PROXY_MAP: Record<string, string> = {
   'chat.hekanet.de': '/bhk-api',
   'chat.bhk-x.de': '/bhk-api', // seit 28.09.2026 stillgelegt, bleibt fuer gespeicherte Einstellungen
   'localhost:3000': '/bhk-api',
-  'wordai.hekanet.de': '', // External instance, no proxy needed
+}
+
+/**
+ * Proxy-Pfad zur URL oder undefined (eigene Instanz). Nur eigene Schluessel der Map: Namen wie `constructor`
+ * oder `__proto__` sind keine Proxy-Domains.
+ */
+export function proxyPfad(openwebuiURL: string): string | undefined {
+  const domain = extractDomain((openwebuiURL ?? '').trim().replace(/\/$/, ''))
+  return Object.prototype.hasOwnProperty.call(DOMAIN_PROXY_MAP, domain) ? DOMAIN_PROXY_MAP[domain] : undefined
 }
 
 /**
@@ -36,11 +44,8 @@ export function resolveBaseURL(openwebuiURL: string, pluginURL: string): string 
     const cleanOpenWebUI = openwebuiURL.trim().replace(/\/$/, '')
     const cleanPlugin = pluginURL.trim().replace(/\/$/, '')
 
-    // Extract domain from OpenWebUI URL
-    const openwebuiDomain = extractDomain(cleanOpenWebUI)
-
     // Check if it's a known domain that needs proxy routing
-    const proxyPath = DOMAIN_PROXY_MAP[openwebuiDomain]
+    const proxyPath = proxyPfad(cleanOpenWebUI)
 
     if (proxyPath !== undefined) {
       return `${cleanPlugin}${proxyPath}`
