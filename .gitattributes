@@ -1,0 +1,3 @@
+installer/windows/* -text
+installer/LIESMICH-Windows.txt -text
+installer/macos/* text eol=lf

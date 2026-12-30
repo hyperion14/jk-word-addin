@@ -1,0 +1,45 @@
+OI & Mistral für Word - Installation unter macOS
+
+INSTALLIEREN
+1. Word mindestens einmal gestartet haben, dann beenden.
+2. ZIP-Datei doppelt anklicken (entpacken).
+3. Im entpackten Ordner doppelt auf "Installieren.command" klicken. Ein Terminal-Fenster geht auf.
+4. Fragt macOS, ob "Terminal" auf Daten anderer Apps zugreifen darf: "Erlauben". Das Manifest gehört in den Ordner von Word.
+   Fragt macOS auch nach "Downloads", "Schreibtisch" oder "Dokumente": Das Paket liegt dort. Entweder "Erlauben" oder
+   den entpackten Ordner vorher in den eigenen Benutzerordner verschieben, dann entfällt die Frage. Beides lässt sich
+   später zurücknehmen: Systemeinstellungen > Datenschutz & Sicherheit > "Dateien und Ordner" > Terminal.
+5. Word neu starten. Im Reiter "Start" auf "OI & Mistral" klicken.
+   Fehlt der Button: Start > Add-Ins, dort "OI & Mistral" wählen.
+6. Im Add-in auf das Zahnrad klicken, dann auf den Tab "API". Anbieter "Open WebUI" wählen, als Open-WebUI-URL
+   https://chat.hekanet.de eintragen und mit E-Mail und Passwort anmelden.
+7. Im selben Tab ein Modell wählen.
+   Das Add-in startet auf Englisch. Umstellen: erster Tab ("General"), "UI Language".
+
+MACOS BLOCKIERT DEN START
+Die Skripte sind nicht signiert, deshalb blockiert macOS den ersten Doppelklick. Nur fortfahren, wenn die ZIP-Datei von
+deiner IT stammt. Im Zweifel nicht starten, sondern die Prüfsumme bei der IT erfragen (nicht aus derselben Mail) und im
+Terminal vergleichen: shasum -a 256 ~/Downloads/jk-word-addin-macos.zip
+1. Meldung mit "Fertig" schließen (nicht "In den Papierkorb legen").
+2. Systemeinstellungen > Datenschutz & Sicherheit, nach unten blättern, bei "Installieren.command" auf
+   "Dennoch öffnen" klicken und bestätigen.
+Für "Entfernen.command" gilt das beim ersten Mal ebenso.
+
+AKTUALISIEREN
+Neue ZIP-Datei entpacken und erneut "Installieren.command" starten.
+
+ENTFERNEN
+Vorher im Add-in abmelden (Zahnrad, Tab "API"), sonst bleibt das Anmelde-Token auf dem Rechner. Dann
+"Entfernen.command" doppelt anklicken, danach Word neu starten.
+Ein früher von Hand hochgeladenes Add-in entfernt das Programm nicht. Das geht nur in Word unter "Meine Add-Ins".
+Ist der Button noch da: Word beenden, den Ordner ~/Library/Containers/com.microsoft.Word/Data/Documents/wef leeren
+(entfernt auch andere so installierte Add-ins) und Word neu starten.
+
+VON HAND
+Word: Einfügen > Add-Ins > Meine Add-Ins > Mein Add-In hochladen, dann manifest.xml aus diesem Ordner wählen.
+
+WAS GEÄNDERT WIRD
+- eine Datei <Add-in-Id>.manifest.xml in ~/Library/Containers/com.microsoft.Word/Data/Documents/wef
+- einmal wird geprüft, ob der Server des Add-ins antwortet. Es werden keine persönlichen Daten gesendet.
+
+Microsoft sieht diesen Weg ("Sideloading") zum Testen vor. Für alle Benutzer einer Organisation ist das
+Microsoft 365 Admin Center der vorgesehene Weg.

@@ -1,0 +1,42 @@
+﻿OI & Mistral für Word - Installation unter Windows
+
+INSTALLIEREN
+1. Rechtsklick auf die ZIP-Datei, "Alle extrahieren". Nicht direkt aus der ZIP-Datei starten.
+2. Im entpackten Ordner doppelt auf "Installieren" (Installieren.cmd) klicken.
+   Nicht "Als Administrator ausführen": Das Add-in gilt nur für den angemeldeten Benutzer.
+3. Word neu starten. Im Reiter "Start" auf "OI & Mistral" klicken.
+   Fehlt der Button: Start > Add-Ins, dort "OI & Mistral" wählen.
+4. Im Add-in auf das Zahnrad klicken, dann auf den Tab "API". Anbieter "Open WebUI" wählen, als Open-WebUI-URL
+   https://chat.hekanet.de eintragen und mit E-Mail und Passwort anmelden.
+5. Im selben Tab ein Modell wählen.
+   Das Add-in startet auf Englisch. Umstellen: erster Tab ("General"), "UI Language".
+
+WINDOWS WARNT BEIM START
+Die Skripte sind nicht signiert. Nur fortfahren, wenn die ZIP-Datei von deiner IT stammt. Im Zweifel nicht starten,
+sondern die Prüfsumme bei der IT erfragen (nicht aus derselben Mail) und in PowerShell vergleichen:
+  Get-FileHash "$HOME\Downloads\jk-word-addin-windows.zip"     (Groß- und Kleinschreibung ist egal)
+- "Der Computer wurde durch Windows geschützt": "Weitere Informationen", dann "Trotzdem ausführen".
+- Blockiert die "intelligente App-Steuerung" (Smart App Control) oder eine Richtlinie der Organisation den Start:
+  nichts abschalten, sondern die IT fragen oder das Manifest von Hand hochladen (unten).
+
+AKTUALISIEREN
+Neue ZIP-Datei entpacken und erneut "Installieren" starten.
+
+ENTFERNEN
+Vorher im Add-in abmelden (Zahnrad, Tab "API"), sonst bleibt das Anmelde-Token auf dem Rechner. Dann
+"Entfernen" (Entfernen.cmd) doppelt anklicken, danach Word neu starten.
+Ist der Button noch da: Word > Datei > Optionen > Trust Center > Einstellungen für das Trust Center > Kataloge
+vertrauenswürdiger Add-Ins, dort das Leeren des Add-In-Caches beim nächsten Start ankreuzen, Word neu starten.
+Ein früher von Hand hochgeladenes Add-in entfernt das Programm nicht. Das geht nur in Word unter "Meine Add-Ins".
+
+VON HAND
+Word: Einfügen > Meine Add-Ins (neuere Versionen: Start > Add-Ins > Weitere Add-Ins) > Mein Add-In hochladen,
+dann manifest.xml aus diesem Ordner wählen.
+
+WAS GEÄNDERT WIRD
+- Datei %LOCALAPPDATA%\jk-word-addin\manifest.xml
+- ein Wert in der Registry unter HKEY_CURRENT_USER\SOFTWARE\Microsoft\Office\16.0\Wef\Developer
+- einmal wird geprüft, ob der Server des Add-ins antwortet. Es werden keine persönlichen Daten gesendet.
+
+Microsoft sieht diesen Weg ("Sideloading") zum Testen vor. Für alle Benutzer einer Organisation ist das
+Microsoft 365 Admin Center der vorgesehene Weg.

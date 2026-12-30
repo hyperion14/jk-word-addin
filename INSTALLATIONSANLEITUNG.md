@@ -12,38 +12,72 @@
 
 ## Installation (Schritt fuer Schritt)
 
-### Windows - Word Desktop
+Fuer Word auf dem Rechner gibt es ein Installationspaket (Weg 1). Es braucht keine Administratorrechte und gilt nur fuer
+den angemeldeten Benutzer. Geht das nicht, laedst du das Manifest von Hand hoch (Weg 2).
 
-#### Schritt 1: Manifest-Datei herunterladen
+### Weg 1: Installationspaket
 
-Lade die Datei `manifest-docker-3100.xml` herunter und speichere sie an einem beliebigen Ort auf deinem PC (z.B. auf dem Desktop oder in einem Ordner deiner Wahl).
+Du bekommst die ZIP-Datei von deiner IT (gebaut mit `installer/paket-bauen.sh`). Die Skripte sind nicht signiert: Starte
+sie nur, wenn die Datei wirklich von dort kommt. Im Zweifel erfragst du die Pruefsumme (aus `SHA256SUMS`) bei der IT, nicht
+aus derselben Mail oder Ablage wie die ZIP-Datei, und vergleichst sie: Windows `Get-FileHash <ZIP-Datei>` in PowerShell,
+macOS `shasum -a 256 <ZIP-Datei>` im Terminal.
 
-#### Schritt 2: Add-In in Word laden
+#### Windows 11 (x64 und ARM)
+
+1. Rechtsklick auf `jk-word-addin-windows.zip` > **Alle extrahieren**. Nicht direkt aus der ZIP-Datei starten.
+2. Im entpackten Ordner doppelt auf **Installieren** (`Installieren.cmd`) klicken, nicht "Als Administrator ausfuehren"
+3. Meldet Windows "Der Computer wurde durch Windows geschuetzt": **Weitere Informationen** > **Trotzdem ausfuehren**.
+   Blockiert die intelligente App-Steuerung oder eine Richtlinie den Start, nichts abschalten, sondern Weg 2 nehmen
+4. **Word neu starten**, weiter mit "Plugin starten"
+
+#### macOS
+
+1. Word mindestens einmal gestartet haben, dann beenden
+2. `jk-word-addin-macos.zip` doppelt anklicken, im entpackten Ordner doppelt auf `Installieren.command` klicken
+3. Beim ersten Mal blockiert macOS das Skript. Meldung mit **Fertig** schliessen, dann **Systemeinstellungen** >
+   **Datenschutz & Sicherheit** > bei `Installieren.command` auf **Dennoch oeffnen**
+4. Fragt macOS, ob "Terminal" auf Daten anderer Apps zugreifen darf: **Erlauben** (das Manifest liegt im Ordner von Word).
+   Ebenso bei der Frage nach "Downloads", wenn das Paket dort liegt
+5. **Word neu starten**, weiter mit "Plugin starten"
+
+#### Aktualisieren und Entfernen
+
+- Aktualisieren: neue ZIP-Datei entpacken und erneut **Installieren** starten. Es entsteht kein doppelter Eintrag
+- Entfernen: **Entfernen** (`Entfernen.cmd` bzw. `Entfernen.command`) starten, danach Word neu starten
+- Hast du das Add-In frueher von Hand hochgeladen (Weg 2), entferne es vorher in Word unter **Meine Add-Ins**. Das
+  Installationspaket kennt nur seinen eigenen Eintrag
+
+> **Hinweis:** Microsoft nennt diesen Weg "Sideloading" und sieht ihn zum Testen vor. Fuer alle Benutzer einer Organisation
+> ist das Microsoft 365 Admin Center der vorgesehene Weg (siehe unten).
+
+### Weg 2: Manifest von Hand hochladen
+
+Die Datei heisst im Installationspaket `manifest.xml`, im Repo `manifest-docker-3100.xml`.
+
+#### Windows - Word Desktop
 
 1. Oeffne **Microsoft Word**
 2. Klicke oben im Menue auf den Reiter **Einfuegen**
-3. Klicke auf **Meine Add-Ins** (oder **Add-Ins abrufen**)
+3. Klicke auf **Meine Add-Ins** (oder **Add-Ins abrufen**; neuere Versionen: **Start** > **Add-Ins** > **Weitere Add-Ins**)
 4. Klicke oben rechts auf **Mein Add-In hochladen**
-5. Waehle die heruntergeladene Datei `manifest-docker-3100.xml` aus
+5. Waehle die Manifest-Datei aus
 6. Klicke auf **Hochladen**
-
-#### Schritt 3: Plugin starten
-
-1. Wechsle zum Reiter **Start** (Home)
-2. Rechts in der Menueleiste erscheint die Gruppe **GPT** mit dem Button **GPT Plus**
-3. Klicke auf **GPT Plus** - der Seitenbereich oeffnet sich rechts
 
 > **Hinweis:** Falls Word eine Sicherheitswarnung anzeigt, liegt es daran, dass das Add-In von einer externen Quelle geladen wird. Das ist normal und kann bestaetigt werden.
 
----
-
-### Mac - Word Desktop
+#### Mac - Word Desktop
 
 1. Oeffne **Word**
 2. Gehe zu **Einfuegen** > **Add-Ins** > **Meine Add-Ins**
 3. Klicke auf den Dropdown-Pfeil und waehle **Mein Add-In hochladen**
-4. Waehle die Datei `manifest-docker-3100.xml` und klicke auf **Hochladen**
-5. Das Plugin erscheint auf dem **Start**-Reiter als **GPT Plus** Button
+4. Waehle die Manifest-Datei und klicke auf **Hochladen**
+
+### Plugin starten
+
+1. Wechsle zum Reiter **Start** (Home)
+2. Suche rechts in der Menueleiste die Gruppe **OI** mit dem Button **OI & Mistral**
+3. Fehlt der Button: **Start** > **Add-Ins** und dort **OI & Mistral** waehlen
+4. Der Seitenbereich oeffnet sich rechts
 
 ---
 
@@ -66,7 +100,7 @@ Ein Administrator kann das Plugin fuer alle Benutzer zentral bereitstellen:
 3. Waehle **Office-Add-In**
 4. Lade die `manifest-docker-3100.xml` hoch
 5. Weise das Add-In bestimmten Benutzern oder der gesamten Organisation zu
-6. Die Benutzer sehen **GPT Plus** automatisch in ihrem Word-Menueleiste
+6. Die Benutzer sehen **OI & Mistral** automatisch in ihrer Word-Menueleiste
 
 ---
 
@@ -74,7 +108,7 @@ Ein Administrator kann das Plugin fuer alle Benutzer zentral bereitstellen:
 
 ### Schritt 1: Einstellungen oeffnen
 
-1. Klicke auf **GPT Plus** im Start-Reiter, um das Plugin zu oeffnen
+1. Klicke auf **OI & Mistral** im Start-Reiter, um das Plugin zu oeffnen
 2. Klicke auf das **Zahnrad-Symbol** (oben rechts im Plugin-Fenster)
 
 ### Schritt 2: Provider konfigurieren
@@ -167,13 +201,15 @@ freigegebene Adresse ist ein moeglicher Weg, auf dem Dokumenttext das Haus verla
 - Oeffne die URL im Browser - du solltest die Plugin-Oberflaeche sehen
 - Starte Word neu und versuche es erneut
 
-### Der "GPT Plus" Button erscheint nicht
+### Der "OI & Mistral" Button erscheint nicht
 
+- Word ganz schliessen und neu starten, dann unter **Start** > **Add-Ins** nachsehen
 - Pruefe ob das Add-In korrekt geladen wurde: **Einfuegen** > **Meine Add-Ins**
 - Falls es dort aufgelistet ist, klicke darauf, um es erneut zu aktivieren
 - Versuche den Add-In-Cache zu loeschen:
-  - **Windows:** Loesche den Ordner `%LOCALAPPDATA%\Microsoft\Office\16.0\Wef\`
-  - **Mac:** Loesche `~/Library/Containers/com.microsoft.Word/Data/Documents/wef/`
+  - **Windows:** Loesche den Inhalt von `%LOCALAPPDATA%\Microsoft\Office\16.0\Wef\`
+  - **Mac:** Leere `~/Library/Containers/com.microsoft.Word/Data/Documents/wef/` ganz (nicht nur einzelne Dateien). Dort
+    liegen auch die Manifeste des Installationspakets: danach **Installieren** erneut starten
 - Starte Word neu
 
 ### "Kein API-Schluessel" Fehler beim Senden
@@ -205,7 +241,7 @@ Dein PC (Word)                         Server
 +------------------+                 +------------------------+
 |  Word Dokument   |                 |  wordai.hekanet.de     |
 |                  |  laedt UI       |  (Plugin-Oberflaeche)  |
-|  [GPT Plus] -----+---------------->|  HTML, CSS, JavaScript |
+|  [OI & Mistral] -+---------------->|  HTML, CSS, JavaScript |
 |  Seitenbereich   |                 +------------------------+
 |                  |
 |  Plugin-Code ----+----- API ------>  chat.hekanet.de
