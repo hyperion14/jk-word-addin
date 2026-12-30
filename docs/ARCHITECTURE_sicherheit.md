@@ -69,7 +69,7 @@ CORS und Risiko: `docs/ARCHITECTURE_anmeldung.md`.
 Solange die CSP Report-Only ist, sperrt sie fremde Instanzen nicht (Review M3). Seit word-login-fix schreibt das
 envsh-Skript dieselben Eintraege zusaetzlich nach `/owui-direkt.json`; das Frontend ruft Direkt-Ziele nur aus dieser
 Positivliste auf (leer/fehlend = nur Proxy), unabhaengig von der CSP. Die
-Proxy-Locations (`/jachat-api/`, `/bhk-api/`, `/openwebui-api/`) reichen keine OWUI-Cookies durch (Review M2).
+Proxy-Locations (`/heka-api/`, `/jachat-api/`, `/bhk-api/`, `/openwebui-api/`) reichen keine OWUI-Cookies durch (Review M2).
 
 **Die CSP laeuft vorerst nur als `Content-Security-Policy-Report-Only`** (word-haertung-1-fix, M3): Sie ist in keinem
 echten Office-Host getestet. Der Browser blockt nichts, meldet Verstoesse aber in der Konsole ("[Report Only] Refused
@@ -79,7 +79,7 @@ Desktop und Word im Web (SR-3 unten) auf die erzwingende `Content-Security-Polic
 danach.
 
 - Ein `frame-ancestors` bzw. `X-Frame-Options` fehlt bewusst, weil die Taskpane im Office-iframe laeuft.
-- `connect-src` enthaelt nur die Hosts, die der Browser-Code direkt anspricht: OWUI same-origin ueber `/bhk-api/` und
+- `connect-src` enthaelt nur die Hosts, die der Browser-Code direkt anspricht: OWUI same-origin ueber `/heka-api/`, `/bhk-api/` und
   `/jachat-api/` (`DOMAIN_PROXY_MAP` in `src/composables/useOpenWebUIInstance.ts`; `chat.hekanet.de` und das seit
   28.09.2026 stillgelegte `chat.bhk-x.de` gehen ueber `/bhk-api/`), dazu Mistral (fest verdrahtet). Seit word-teil2
   sind die Standard-Endpunkte von OpenAI, Groq und Gemini nicht mehr freigegeben (Betrieb nur ueber OWUI und Mistral).
@@ -98,7 +98,7 @@ danach.
   Lese- und einem Schreibwerkzeug, Einfuegen. Dabei die Konsole auf "[Report Only] Refused to ..." pruefen (die
   Report-Only-Phase laeuft, siehe oben). Ist die Konsole sauber, auf erzwingend umstellen. Faellt der Test rot aus, die CSP gezielt um die eine Quelle
   ergaenzen, nicht pauschal mit `'unsafe-eval'` oder `*`.
-- Die Proxy-Locations (`/bhk-api/`, `/jachat-api/`, `/openwebui-api/`) setzen seit word-rest selbst `nosniff` und
+- Die Proxy-Locations (`/heka-api/`, `/bhk-api/`, `/jachat-api/`, `/openwebui-api/`) setzen seit word-rest selbst `nosniff` und
   `no-referrer` (`add_header ... always`). Noetig, weil `add_header` in einer location die geerbten Header ersetzt. Die
   gleichnamigen Upstream-Header werden per `proxy_hide_header` ausgeblendet (keine Doppel-Header). Eine CSP gibt es dort
   weiterhin nicht (SR-2 bzw. word-rest L6, offen: `add_header Content-Security-Policy "sandbox; default-src 'none';

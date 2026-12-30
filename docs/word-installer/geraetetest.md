@@ -11,7 +11,7 @@ bauen und **per Browser herunterladen** (nur dann greifen die Herkunftssperren).
 | 2 | Entpacken in einen Ordner mit Leerzeichen, Umlaut, `&`, `'`, `!`, dann doppelt anklicken | Windows-Warnung laesst sich wie im LIESMICH bestaetigen; "Installiert." mit richtigen Umlauten; keine Administrator-Abfrage | | |
 | 3 | `reg query HKCU\SOFTWARE\Microsoft\Office\16.0\Wef\Developer` | genau ein Wert mit der Add-in-Id, `REG_SZ`, voller Pfad; andere Werte unveraendert | | |
 | 4 | Word neu starten | Button "OI & Mistral" im Reiter Start? Von selbst oder erst ueber Start > Add-Ins? **notieren** | | |
-| 5 | Anmelden mit `https://chat.hekanet.de` | Seitenbereich laedt, Anmeldung geht | | |
+| 5 | Anmelden mit `https://ai.hekanet.de` | Seitenbereich laedt, Anmeldung geht | | |
 | 6 | Erneut installieren, einmal mit offenem Word | "Aktualisiert.", Hinweis auf Neustart, Word bleibt offen, ein Eintrag | | |
 | 7 | Ohne Netz installieren | Warnung, trotzdem installiert | | |
 | 8 | `Entfernen.cmd`, Word neu starten | Wert und `%LOCALAPPDATA%\jk-word-addin` weg, Button weg | | |

@@ -206,11 +206,11 @@ describe('Dockerfile', () => {
 describe('Proxy-Locations: keine OWUI-Cookies (Review M2)', () => {
   const bloecke = template.split(/\n(?=\s*location )/).filter(b => /^\s*location \/[a-z-]+-api\/ \{/.test(b))
 
-  it('es gibt genau drei Proxy-Locations', () => {
-    expect(bloecke).toHaveLength(3)
+  it('es gibt genau vier Proxy-Locations', () => {
+    expect(bloecke).toHaveLength(4)
   })
 
-  it.each(['/jachat-api/', '/bhk-api/', '/openwebui-api/'])('%s verwirft Set-Cookie und Cookie', pfad => {
+  it.each(['/heka-api/', '/jachat-api/', '/bhk-api/', '/openwebui-api/'])('%s verwirft Set-Cookie und Cookie', pfad => {
     const block = bloecke.find(b => b.includes(`location ${pfad} {`))
     expect(block, pfad).toBeDefined()
     expect(block).toMatch(/^\s*proxy_hide_header Set-Cookie;$/m)
@@ -222,15 +222,18 @@ describe('Proxy-Locations: Browser-Header leeren, Antwort-Header (OWUI >= 0.14.2
   const bloecke = template.split(/\n(?=\s*location )/).filter(b => /^\s*location \/[a-z-]+-api\/ \{/.test(b))
   const browserHeader = ['Origin', 'Referer', 'Sec-Fetch-Site', 'Sec-Fetch-Mode', 'Sec-Fetch-Dest', 'Sec-Fetch-User']
 
-  it.each(['/jachat-api/', '/bhk-api/', '/openwebui-api/'])('%s leert alle Browser-Header Richtung OWUI', pfad => {
-    const block = bloecke.find(b => b.includes(`location ${pfad} {`))
-    expect(block, pfad).toBeDefined()
-    for (const name of browserHeader) {
-      expect(block, `${pfad} ${name}`).toMatch(new RegExp(`^\\s*proxy_set_header ${name} "";$`, 'm'))
-    }
-  })
+  it.each(['/heka-api/', '/jachat-api/', '/bhk-api/', '/openwebui-api/'])(
+    '%s leert alle Browser-Header Richtung OWUI',
+    pfad => {
+      const block = bloecke.find(b => b.includes(`location ${pfad} {`))
+      expect(block, pfad).toBeDefined()
+      for (const name of browserHeader) {
+        expect(block, `${pfad} ${name}`).toMatch(new RegExp(`^\\s*proxy_set_header ${name} "";$`, 'm'))
+      }
+    },
+  )
 
-  it.each(['/jachat-api/', '/bhk-api/', '/openwebui-api/'])(
+  it.each(['/heka-api/', '/jachat-api/', '/bhk-api/', '/openwebui-api/'])(
     '%s setzt nosniff und no-referrer ohne Doppel-Header',
     pfad => {
       const block = bloecke.find(b => b.includes(`location ${pfad} {`))!
@@ -240,4 +243,33 @@ describe('Proxy-Locations: Browser-Header leeren, Antwort-Header (OWUI >= 0.14.2
       expect(block).toMatch(/^\s*proxy_hide_header Referrer-Policy;$/m)
     },
   )
+})
+
+describe('/heka-api/ (ai.hekanet.de)', () => {
+  const block = locationBlock(template, '/heka-api/')
+
+  // Der vHost sieht alle Add-in-Nutzer unter einer Adresse: ohne eigene Bremse sperrt ein einzelner Fremder alle aus.
+  it('bremst Anmeldungen je Nutzeradresse, andere Aufrufe nicht', () => {
+    expect(template).toMatch(
+      /^map \$uri \$heka_anmeldung \{\n\s*default "";\n\s*\/api\/v1\/auths\/signin \$http_x_real_ip;\n\}$/m,
+    )
+    expect(template).toMatch(/^limit_req_zone \$heka_anmeldung zone=heka_anmeldung:1m rate=2r\/m;$/m)
+    expect(block).toMatch(/^\s*limit_req zone=heka_anmeldung burst=3 nodelay;$/m)
+    expect(block).toMatch(/^\s*limit_req_status 429;$/m)
+  })
+
+  it('laesst grosse Dokumente und lange Antworten durch wie der vorgelagerte nginx', () => {
+    expect(block).toMatch(/^\s*client_max_body_size 100M;$/m)
+    expect(block).toMatch(/^\s*proxy_read_timeout 600s;$/m)
+  })
+
+  // Nicht am vHost vorbei: dort liegen die Bremse fuer Anmeldungen und die gesperrten Verwaltungswege.
+  it('geht ueber den oeffentlichen vHost, Zertifikat wird geprueft', () => {
+    expect(block).toMatch(/^\s*set \$heka_upstream https:\/\/ai\.hekanet\.de;$/m)
+    expect(block).toMatch(/^\s*proxy_set_header Host ai\.hekanet\.de;$/m)
+    expect(block).toMatch(/^\s*proxy_ssl_server_name on;$/m)
+    expect(block).toMatch(/^\s*proxy_ssl_name ai\.hekanet\.de;$/m)
+    expect(block).toMatch(/^\s*proxy_ssl_verify on;$/m)
+    expect(block).toMatch(/^\s*proxy_ssl_trusted_certificate \/etc\/ssl\/certs\/ca-certificates\.crt;$/m)
+  })
 })

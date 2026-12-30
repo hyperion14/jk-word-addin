@@ -72,8 +72,8 @@ function Install-AddIn($Manifest) {
     Write-Host '  1. Word neu starten und ein Dokument öffnen.'
     Write-Host '  2. Im Reiter "Start" rechts auf "OI & Mistral" klicken.'
     Write-Host '     Fehlt der Button: Start > Add-Ins, dort "OI & Mistral" wählen.'
-    Write-Host '  3. Im Add-in auf das Zahnrad klicken, dann auf den Tab "API". Anbieter "Open WebUI" wählen,'
-    Write-Host '     als Open-WebUI-URL https://chat.hekanet.de eintragen und mit E-Mail und Passwort anmelden.'
+    Write-Host '  3. Im Add-in auf das Zahnrad klicken, dann auf den Tab "API". Mit E-Mail und Passwort'
+    Write-Host '     von https://ai.hekanet.de anmelden. Anbieter "Open WebUI" und Adresse sind voreingestellt.'
     Write-Host '  4. Im selben Tab ein Modell wählen.'
 }
 

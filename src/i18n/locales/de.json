@@ -126,7 +126,7 @@
   "openwebuiTemperatureLabel": "Temperatur",
   "openwebuiTemperaturePlaceholder": "Temperatur",
   "openwebuiURLLabel": "Open-WebUI-URL",
-  "openwebuiURLPlaceholder": "URL Ihrer Open-WebUI-Instanz (z. B. http://localhost:3010, https://jachat.hekanet.de, https://chat.bhk-x.de)",
+  "openwebuiURLPlaceholder": "URL Ihrer Open-WebUI-Instanz (z. B. https://ai.hekanet.de)",
   "owuiAdvanced": "Erweitert",
   "owuiDirectNotAllowed": "Diese Open-WebUI-Instanz ist für die Direktverbindung nicht freigegeben. Der Betreiber des Plugin-Servers muss sie in CSP_CONNECT_SRC_EXTRA eintragen (INSTALLATIONSANLEITUNG.md, 'Variante 2: eigene Instanz (Direkt)').",
   "owuiEmailLabel": "E-Mail",

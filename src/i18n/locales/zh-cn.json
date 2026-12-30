@@ -126,7 +126,7 @@
   "openwebuiTemperatureLabel": "温度",
   "openwebuiTemperaturePlaceholder": "温度",
   "openwebuiURLLabel": "Open-WebUI 网址",
-  "openwebuiURLPlaceholder": "您的 Open-WebUI 实例网址（例如：http://localhost:3010, https://jachat.hekanet.de, https://chat.bhk-x.de）",
+  "openwebuiURLPlaceholder": "您的 Open-WebUI 实例网址（例如：https://ai.hekanet.de）",
   "owuiAdvanced": "高级",
   "owuiDirectNotAllowed": "此 Open WebUI 实例未被允许直接连接。插件服务器的运营者需要将其添加到 CSP_CONNECT_SRC_EXTRA（INSTALLATIONSANLEITUNG.md，“Variante 2: eigene Instanz (Direkt)”一节）。",
   "owuiEmailLabel": "邮箱",

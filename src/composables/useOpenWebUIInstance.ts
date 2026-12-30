@@ -8,11 +8,15 @@ import { watch } from 'vue'
 
 import { logDiagnostic } from '@/utils/diagnostics'
 
+/** Voreingestellte Instanz, solange der Nutzer keine andere URL eintraegt. */
+export const STANDARD_OPENWEBUI_URL = 'https://ai.hekanet.de'
+
 /**
  * Domain-to-proxy-path mapping
  * Maps user-friendly OpenWebUI URLs to internal nginx proxy paths
  */
 export const DOMAIN_PROXY_MAP: Record<string, string> = {
+  'ai.hekanet.de': '/heka-api',
   'jachat.hekanet.de': '/jachat-api',
   'localhost:3010': '/jachat-api',
   'chat.hekanet.de': '/bhk-api',

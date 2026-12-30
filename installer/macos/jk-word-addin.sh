@@ -73,8 +73,8 @@ So geht es weiter:
   1. Word neu starten und ein Dokument öffnen.
   2. Im Reiter "Start" rechts auf "OI & Mistral" klicken.
      Fehlt der Button: Start > Add-Ins, dort "OI & Mistral" wählen.
-  3. Im Add-in auf das Zahnrad klicken, dann auf den Tab "API". Anbieter "Open WebUI" wählen,
-     als Open-WebUI-URL https://chat.hekanet.de eintragen und mit E-Mail und Passwort anmelden.
+  3. Im Add-in auf das Zahnrad klicken, dann auf den Tab "API". Mit E-Mail und Passwort
+     von https://ai.hekanet.de anmelden. Anbieter "Open WebUI" und Adresse sind voreingestellt.
   4. Im selben Tab ein Modell wählen.
 ENDE
 }

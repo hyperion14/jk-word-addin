@@ -6,7 +6,7 @@
 |-------------------|---------|
 | **Microsoft Word** | Word 2016 oder neuer, Microsoft 365 oder Word Online |
 | **Internetzugang** | Zugriff auf `https://wordai.hekanet.de` |
-| **Zugang zu Open WebUI** | E-Mail und Passwort fuer https://chat.hekanet.de (alternativ ein API-Key) |
+| **Zugang zu Open WebUI** | E-Mail und Passwort fuer https://ai.hekanet.de (alternativ ein API-Key) |
 
 ---
 
@@ -119,7 +119,7 @@ Ein Administrator kann das Plugin fuer alle Benutzer zentral bereitstellen:
 
 | Feld | Wert |
 |------|------|
-| **Open-WebUI URL** | `https://chat.hekanet.de` |
+| **Open-WebUI URL** | `https://ai.hekanet.de` |
 | **Plugin URL** | `https://wordai.hekanet.de` |
 
 4. Die **Base URL** wird automatisch berechnet
@@ -141,7 +141,7 @@ Erlaubt sind nur Adressen mit `https://` (fuer Entwickler zusaetzlich `http://lo
 Wenn die Anmeldung nicht geht (z. B. Zwei-Faktor-Anmeldung, nur SSO, Meldung "Die Instanz hat kein Token
 ausgegeben"), klappe **Erweitert** auf und trage dort einen API-Key ein:
 
-1. Oeffne https://chat.hekanet.de im Browser und melde dich an
+1. Oeffne https://ai.hekanet.de im Browser und melde dich an
 2. Klicke unten links auf deinen **Avatar** > **Einstellungen**
 3. Gehe zum Tab **Konto** (Account)
 4. Scrolle zu **API-Schluessel** (API Keys)
@@ -151,7 +151,7 @@ ausgegeben"), klappe **Erweitert** auf und trage dort einen API-Key ein:
 
 ### Variante 2: eigene Instanz (Direkt)
 
-Das Plugin spricht bekannte Instanzen (z. B. `chat.hekanet.de`) ueber den eigenen Server an (Variante 1 "Proxy").
+Das Plugin spricht bekannte Instanzen (z. B. `ai.hekanet.de`) ueber den eigenen Server an (Variante 1 "Proxy").
 Eine andere Open-WebUI-Adresse ruft es direkt aus Word heraus auf, aber **nur, wenn der Betreiber des
 Plugin-Servers sie in `CSP_CONNECT_SRC_EXTRA` eingetragen hat** (Schritt 1). Diese Variable ist zugleich die
 Positivliste des Plugins: Ist eine Adresse dort nicht eingetragen, schickt das Plugin nichts dorthin (weder E-Mail und
@@ -223,7 +223,7 @@ freigegebene Adresse ist ein moeglicher Weg, auf dem Dokumenttext das Haus verla
 
 1. Klicke auf den **Aktualisieren**-Button neben dem Modell-Dropdown
 2. Pruefe, ob die Base URL korrekt gesetzt ist
-3. Pruefe die Open-WebUI URL (`https://chat.hekanet.de`)
+3. Pruefe die Open-WebUI URL (`https://ai.hekanet.de`)
 4. Meldet das Plugin "Sitzung abgelaufen", melde dich neu an
 
 ### Plugin-Fenster bleibt weiss/leer
@@ -244,11 +244,11 @@ Dein PC (Word)                         Server
 |  [OI & Mistral] -+---------------->|  HTML, CSS, JavaScript |
 |  Seitenbereich   |                 +------------------------+
 |                  |
-|  Plugin-Code ----+----- API ------>  chat.hekanet.de
+|  Plugin-Code ----+----- API ------>  ai.hekanet.de
 |                  |  (Nachrichten,   (Open WebUI + Mistral AI)
 +------------------+   Modelle)
 ```
 
 - **wordai.hekanet.de** liefert die Plugin-Oberflaeche (das, was du in Word siehst)
-- **chat.hekanet.de** ist das KI-Backend, das die Nachrichten verarbeitet (gleiche Plattform wie der Chat im Browser)
+- **ai.hekanet.de** ist das KI-Backend, das die Nachrichten verarbeitet (gleiche Plattform wie der Chat im Browser)
 - Deine Einstellungen werden lokal in Word gespeichert, nicht auf dem Server

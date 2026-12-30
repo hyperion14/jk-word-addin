@@ -103,7 +103,7 @@ Test 'Installieren kopiert das Manifest und traegt es als Zeichenfolge ein' {
     Gleich $Registry[$schluessel][$id].Daten $ziel 'Daten'
     Gleich $Registry[$schluessel][$id].Typ 'String' 'Typ'
     Wahr ($Ausgabe -match 'Installiert\.') 'Erfolgsmeldung fehlt'
-    Wahr ($Ausgabe.Contains('Start > Add-Ins') -and $Ausgabe.Contains('https://chat.hekanet.de') -and $Ausgabe.Contains('Tab "API"')) 'Naechste Schritte fehlen'
+    Wahr ($Ausgabe.Contains('Start > Add-Ins') -and $Ausgabe.Contains('https://ai.hekanet.de') -and $Ausgabe.Contains('Tab "API"')) 'Naechste Schritte fehlen'
     Wahr ($Ausgabe -match 'Prüfe die Verbindung') 'Wartezeile fehlt'
     Wahr ($Ausgabe -notmatch 'WARNUNG|Word ist gerade') 'unerwarteter Hinweis'
 }

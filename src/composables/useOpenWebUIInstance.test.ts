@@ -15,6 +15,12 @@ describe('resolveBaseURL', () => {
     )
   })
 
+  it('leitet ai.hekanet.de ueber den Proxy /heka-api', () => {
+    expect(resolveBaseURL('https://ai.hekanet.de/', 'https://wordai.hekanet.de')).toBe(
+      'https://wordai.hekanet.de/heka-api',
+    )
+  })
+
   it('behaelt den alten Eintrag chat.bhk-x.de (gespeicherte Einstellungen)', () => {
     expect(resolveBaseURL('https://chat.bhk-x.de', 'https://wordai.hekanet.de')).toBe(
       'https://wordai.hekanet.de/bhk-api',

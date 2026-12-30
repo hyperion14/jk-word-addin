@@ -112,7 +112,7 @@ Geprueft am Quellcode der Images (19.12.2026):
   vorhanden ist, oder `X-WebUI-Client: browser` gesetzt ist, oder ein Session-Cookie mitkommt. Ein Bearer-JWT und
   `sk-`-Keys bleiben fuer Aufrufe weiter gueltig (`get_current_user`). Browser setzen diese Header selbst, das Add-in
   kann sie nicht weglassen.
-  - **Loesung Variante 1 (Proxy):** `nginx.conf.template` leert in allen drei OWUI-Locations Richtung OWUI `Origin`,
+  - **Loesung Variante 1 (Proxy):** `nginx.conf.template` leert in allen OWUI-Locations Richtung OWUI `Origin`,
     `Referer`, `Sec-Fetch-Site`, `Sec-Fetch-Mode`, `Sec-Fetch-Dest` und `Sec-Fetch-User` (`proxy_set_header X "";`).
     Cookies sind schon gestrippt (`Cookie ""`, `Set-Cookie` ausgeblendet). Damit ist der Proxy fuer OWUI ein
     API-Client, und signin liefert `token`. Das Add-in nutzt nur Bearer und keine Cookies, darum entfaellt CSRF; die
@@ -132,6 +132,17 @@ Geprueft am Quellcode der Images (19.12.2026):
 Proxy und Direkt unterscheiden sich nur durch die Server-Konfiguration, nicht durch einen Schalter im Frontend.
 
 ### Variante 1 "Proxy" (unser Deploy, Standard)
+
+Voreingestellt sind Anbieter `openwebui` und `https://ai.hekanet.de` (`STANDARD_OPENWEBUI_URL`, Owner 30.12.2026).
+`/heka-api/` geht per TLS ueber den oeffentlichen vHost, nicht am vHost vorbei: Dort liegen die Bremse fuer Anmeldungen
+und die Sperren fuer Verwaltungswege. Alle Add-in-Nutzer teilen sich dort ein Kontingent (5 Anmeldungen je Minute plus 5
+Reserve), weil der vHost nur die Adresse des Plugin-Containers sieht.
+Damit ein Einzelner es nicht aufbraucht, bremst `/heka-api/` vorher je Nutzeradresse (2 je Minute plus 3 Reserve).
+Ein Angreifer mit mehreren Adressen kann die Anmeldung im Add-in weiter stoeren, bestehende Sitzungen nicht.
+
+Wer unter der alten Voreinstellung (OpenAI, `http://localhost:3010`) schon einen Key hinterlegt hat, behaelt sie:
+`settingForm.ts` schreibt sie beim ersten Laden einmalig fest (Merker `voreinstellungStand`), damit kein Key still an
+ai.hekanet.de geht.
 
 Die Domain der eingegebenen URL steht in `DOMAIN_PROXY_MAP` (z. B. `chat.hekanet.de` -> `/bhk-api`). Alle Aufrufe gehen
 same-origin an `<Plugin-URL><Proxy-Pfad>`, nginx leitet an den OWUI-Container weiter. Die CSP bleibt streng
@@ -220,7 +231,7 @@ Details in `docs/word-login/security-review.md`.
   kein fetch an das Ziel (signin und jede Aufrufstelle, Meldung, Chat ohne `errorIssue`), innerhalb -> Aufruf
   (Normalisierung), fehlende/kaputte Liste -> nur Proxy und localhost, Liste einmal geladen.
 - `src/nginx.test.ts`: Standard-CSP unveraendert streng, Erweiterung nur in `connect-src`, abgelehnte Werte,
-  Template ohne weitere envsubst-Variablen, Dockerfile-Zeilen (auch `rm -f` der Stock-Konfiguration), drei Proxy-Locations ohne Cookies, mit geleerten Browser-Headern und mit `nosniff`/`no-referrer`; envsh schreibt
+  Template ohne weitere envsubst-Variablen, Dockerfile-Zeilen (auch `rm -f` der Stock-Konfiguration), alle Proxy-Locations ohne Cookies, mit geleerten Browser-Headern und mit `nosniff`/`no-referrer`; envsh schreibt
   `owui-direkt.json` (leer, zwei Eintraege, kein Einschleusen, nicht schreibbar = Abbruch).
 - `src/i18n/locales.test.ts`: de/en/zh-cn mit gleicher Schluesselmenge und Platzhaltern.
 - `src/components/OpenWebUILogin.client.test.ts` (word-rest): URL-Watch, Enter ohne E-Mail oder Passwort (kein fetch),

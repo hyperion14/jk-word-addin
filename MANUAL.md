@@ -431,7 +431,7 @@ See [Section 3](#3-provider-configuration) for per-provider configuration.
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| Open-WebUI URL | User-friendly instance URL | `http://localhost:3010` |
+| Open-WebUI URL | User-friendly instance URL | `https://ai.hekanet.de` |
 | Plugin URL | Plugin server URL | `http://localhost:3100` |
 | Instance | Preset instance selection | `jachat` |
 | JWT Token | Authentication token | (empty) |

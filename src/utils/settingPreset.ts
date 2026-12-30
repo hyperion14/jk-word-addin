@@ -1,4 +1,4 @@
-import { getPluginURL, resolveBaseURL } from '@/composables/useOpenWebUIInstance'
+import { getPluginURL, resolveBaseURL, STANDARD_OPENWEBUI_URL } from '@/composables/useOpenWebUIInstance'
 import { i18n } from '@/i18n'
 import type { LocalLanguage } from '@/settings/schema'
 
@@ -148,10 +148,10 @@ const customModelsetting = (saveKey: keyOfLocalStorageKey, oldKey: keyOfLocalSto
 
 export const settingPreset = {
   api: {
-    ...inputSetting('official'),
+    ...inputSetting('openwebui'),
     type: 'select',
     optionObj: optionLists.apiList,
-    getFunc: () => localStorage.getItem(localStorageKey.api) || 'official',
+    getFunc: () => localStorage.getItem(localStorageKey.api) || 'openwebui',
     saveFunc: (value: string) => localStorage.setItem(localStorageKey.api, value),
   },
   localLanguage: {
@@ -206,7 +206,7 @@ export const settingPreset = {
   mistralCustomModel: inputSetting(''),
   mistralCustomModels: customModelsetting('mistralCustomModels', 'mistralCustomModel'),
   // User-friendly URL inputs
-  openwebuiURL: inputSetting('http://localhost:3010', 'openwebuiURL'),
+  openwebuiURL: inputSetting(STANDARD_OPENWEBUI_URL, 'openwebuiURL'),
   openwebuiPluginURL: {
     defaultValue: '',
     saveKey: 'openwebuiPluginURL' as keyOfLocalStorageKey,
@@ -222,7 +222,7 @@ export const settingPreset = {
     // Always recompute: pluginURL from window.location, openwebuiURL from localStorage
     getFunc: () => {
       const pluginURL = getPluginURL()
-      const openwebuiURL = localStorage.getItem('openwebuiURL') || 'http://localhost:3010'
+      const openwebuiURL = localStorage.getItem('openwebuiURL') || STANDARD_OPENWEBUI_URL
       return resolveBaseURL(openwebuiURL, pluginURL)
     },
     saveFunc: (value: string) => localStorage.setItem('openwebuiBaseURL', value),

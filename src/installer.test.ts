@@ -112,7 +112,7 @@ describe('Installer macOS', () => {
     expect(readdirSync(wef)).toEqual([`${ID}.manifest.xml`])
     expect(readFileSync(ziel, 'utf8')).toBe(MANIFEST)
     expect(ausgabe).toContain('Start > Add-Ins')
-    expect(ausgabe).toContain('https://chat.hekanet.de')
+    expect(ausgabe).toContain('https://ai.hekanet.de')
     expect(ausgabe).toMatch(/Tab "API".*Open WebUI/s) // ohne Provider-Wahl gibt es kein Anmeldefeld
     expect(ausgabe).toContain('Prüfe die Verbindung')
     expect(ausgabe).not.toMatch(/WARNUNG|Word ist gerade/)

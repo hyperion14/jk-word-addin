@@ -6,8 +6,8 @@ INSTALLIEREN
    Nicht "Als Administrator ausführen": Das Add-in gilt nur für den angemeldeten Benutzer.
 3. Word neu starten. Im Reiter "Start" auf "OI & Mistral" klicken.
    Fehlt der Button: Start > Add-Ins, dort "OI & Mistral" wählen.
-4. Im Add-in auf das Zahnrad klicken, dann auf den Tab "API". Anbieter "Open WebUI" wählen, als Open-WebUI-URL
-   https://chat.hekanet.de eintragen und mit E-Mail und Passwort anmelden.
+4. Im Add-in auf das Zahnrad klicken, dann auf den Tab "API". Mit E-Mail und Passwort von
+   https://ai.hekanet.de anmelden. Anbieter "Open WebUI" und Adresse sind voreingestellt.
 5. Im selben Tab ein Modell wählen.
    Das Add-in startet auf Englisch. Umstellen: erster Tab ("General"), "UI Language".
 
