@@ -26,8 +26,9 @@ erscheint, ist am echten Geraet noch nicht geprueft; die Skripte nennen deshalb 
 Einzige Quelle des Manifests ist `manifest-docker-3100.xml`; `paket-bauen.sh` legt es als `manifest.xml` in beide ZIPs.
 Add-in-Id und Serveradresse lesen die Skripte daraus. Die Id muss ein GUID sein, denn sie wird Dateiname, Wertname und
 Schluesselname. **Die Id darf sich nie aendern**, sonst findet "Entfernen" aeltere Installationen nicht mehr.
-Sie stammt vom Ursprungsprojekt und steht auch in `release/*/manifest.xml`: Ist auf einem Rechner dieses andere Add-in unter
-derselben Id eingetragen, ersetzt "Installieren" den Eintrag und "Entfernen" loescht ihn (bewusst so belassen).
+Seit 30.12.2026 ist es eine eigene Id (vor der ersten Verteilung der Pakete vergeben, Owner). Die Manifeste unter
+`release/` gehoeren zum Ursprungsprojekt und tragen weiter dessen Id `6b20e038-...`. Wer unser Manifest vor dem 30.12.2026 von
+Hand hochgeladen hat, entfernt es einmal in Word, sonst erscheint der Button doppelt.
 
 ## Wohin installiert wird
 

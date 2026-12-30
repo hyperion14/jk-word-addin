@@ -275,7 +275,7 @@ The Office Add-in manifest defines where Word loads the plugin from.
 
 | Setting | Value |
 |---------|-------|
-| Add-in ID | `6b20e038-5f8e-4e3b-8481-976c5a9c0bc3` |
+| Add-in ID | `b404693a-1f8b-4806-8419-ebb6b3e5ce1c` |
 | Version | 2.0.1.0 |
 | Source URL | `http://localhost:3100/index.html` |
 | Permissions | ReadWriteDocument |

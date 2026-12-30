@@ -18,7 +18,7 @@ bauen und **per Browser herunterladen** (nur dann greifen die Herkunftssperren).
 | 9 | Vorher von Hand hochgeladenes Add-in, dann installieren und entfernen | doppelter Button? **notieren** | | |
 | 10 | `installer/tests/windows.test.ps1` aus dem Repo mit `powershell.exe -ExecutionPolicy Bypass -File` (Windows PowerShell 5.1) | `fehlgeschlagen=0` | | |
 | 11 | "Mein Add-In hochladen" in Word suchen | gibt es den Weg in dieser Word-Version? **notieren** | | |
-| 12 | Rechner, auf dem `release/instant-use/manifest.xml` (gleiche Id, anderer Server) von Hand hochgeladen ist | laedt Word `wordai.hekanet.de`? Vor der Anmeldung pruefen, **notieren** | | |
+| 12 | Rechner, auf dem `release/instant-use/manifest.xml` (Ursprungsprojekt, andere Id und anderer Server) von Hand hochgeladen ist | zwei getrennte Buttons, unserer laedt `wordai.hekanet.de` | | |
 | 13 | Falls vorhanden: Geraet mit Gruppenrichtlinie fuer Skripte bzw. intelligenter App-Steuerung | verstaendliche Meldung, Upload von Hand geht | | |
 
 ## macOS (aktuelle Version, Apple Silicon)

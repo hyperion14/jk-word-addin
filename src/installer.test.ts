@@ -414,6 +414,13 @@ describe('Installer: Regeln fuer alle Skripte', () => {
     for (const skript of skripte) expect(readFileSync(skript, 'utf8'), skript).not.toMatch(verboten)
   })
 
+  // Sonst verwechselt Word dieses Add-in mit dem des Ursprungsprojekts (anderer Server) und Anmeldedaten landen dort.
+  it('die Add-in-Id ist nicht die des Ursprungsprojekts', () => {
+    for (const vorlage of ['release/instant-use/manifest.xml', 'release/self-hosted/manifest.xml']) {
+      expect(readFileSync(vorlage, 'utf8').toLowerCase()).not.toContain(ID.toLowerCase())
+    }
+  })
+
   it('die Add-in-Id steht nur im Manifest', () => {
     const dateien = [
       ...skripte,
